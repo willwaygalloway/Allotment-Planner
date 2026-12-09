@@ -49,6 +49,10 @@ A simple, free planner for an allotment or veg beds. It tells you when to sow, p
    - Salads and roots such as lettuce, radish and beetroot are split into several smaller sowings a few weeks apart, following Charles Dowding's and the RHS's advice on succession sowing.
 5. **Review**: shows where everything goes before the plan starts. Small sowings can share part of a bed.
 
+6. **Bed readiness**: each bed shows how ready it is, from red to green: needs clearing, cleared & weeded, covered, cardboard down, composted, ready to plant. Each step has a rough time estimate and the amount of compost it needs (10 cm deep, about 100 litres a m²). Unready beds show up on the To do list.
+7. **Seed trays and pots**: enter how many Charles Dowding 60-cell trays, Huw Richards 20-cell trays and 7 cm pots you have. Each sowing that starts indoors uses cells from the day it's sown until it's planted out, multi-sown where that suits the crop. The **Trays** tab shows cells in use week by week and warns when you'd need more.
+8. **Regular jobs**: watering, weeding, slug patrols, turning the compost and so on appear on the To do list when they're due. You can switch any of them off.
+
 The **Calendar** tab shows the year at a glance (sow, plant out, picking) plus a month-by-month list. It prints on one landscape page.
 
 ## Adding features later
