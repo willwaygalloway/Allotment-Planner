@@ -49,7 +49,7 @@ const REGIONS = [
 const REF_LF = "05-01", REF_FF = "10-25"; /* roughly where Huw Richards and Real Seeds garden (zone 8, west Wales) */
 
 /* ---------- the plan ---------- */
-let P = null, UNDO = [], view = "todo", gardenMonth = null, W = null;
+let P = null, UNDO = [], view = "todo", gardenMonth = null, W = null, gardenView = (() => { try{ return localStorage.getItem("allotment-simple:gview") || "list"; }catch(e){ return "list"; } })();
 function planYear(){ const d = new Date(); return d.getMonth() >= 8 ? d.getFullYear() + 1 : d.getFullYear(); }
 function blank(){ const y = planYear(); return {app:APP, v:2, name:"My plot", region:"", lf:y + "-" + REF_LF, ff:y + "-" + REF_FF, year:y, people:2, sections:[], beds:[], plants:[], stock:{cd60:2, hr20:2, pot7:12}, routine:{off:{}, done:{}}, updated:""}; }
 /* older plans: put beds in a section, turn "whole bed" into a run of parts */
@@ -304,6 +304,86 @@ function routineDue(w){
 }
 function routineSheet(){ ED = {type:"routine"}; const R = P.routine = P.routine || {off:{}, done:{}}; sheet("Regular jobs", '<p style="margin-bottom:12px">These show up on your To do list when they’re due. Turn off any you don’t need.</p><ul class="vlist">' + ROUTINE.map(r => '<li><label><input type="checkbox" data-routine="' + r.id + '"' + (R.off[r.id] ? "" : " checked") + "> <span><b>" + esc(r.text) + '</b><small class="muted" style="display:block">' + (r.every === 1 ? "Weekly" : "Every " + r.every + " weeks") + (r.months ? ", " + MON[r.months[0] - 1] + "–" + MON[r.months[r.months.length - 1] - 1] : "") + " · " + esc(r.meta) + "</small></span></label></li>").join("") + "</ul>", '<span style="flex:1"></span><button class="btn primary" data-act="close">Done</button>'); }
 
+/* ---------- plot map: beds and features placed to scale, in metres ---------- */
+const FEATURES = {
+  path:{name:"Path", w:0.6, h:4, col:"#D9CBB5"}, shed:{name:"Shed", w:2, h:1.8, col:"#A88B6E"}, compost:{name:"Compost bays", w:2.4, h:1, col:"#7A5C43"},
+  water:{name:"Water butt", w:0.6, h:0.6, col:"#6FA7CC"}, tree:{name:"Tree", w:3, h:3, col:"#9BC59A", round:true}, perennial:{name:"Perennials", w:1.5, h:1.5, col:"#B9D8A2"},
+  greenhouse:{name:"Greenhouse", w:2.4, h:1.8, col:"#CFE6EE"}, other:{name:"Other", w:1, h:1, col:"#CFC8BE"}
+};
+let mapSel = null, mapMode = "prep";
+const MAPGAP = 0.5;
+const fp = b => b.rot ? {w:b.len, h:b.wid} : {w:b.wid, h:b.len};
+function mapInit(){
+  P.map = P.map || {w:0, h:0, north:0, items:[]};
+  if(!P.map.w){ const pos = autoLayout(P.beds, 0); P.map.w = Math.max(6, Math.ceil(pos.w + 1)); P.map.h = Math.max(6, Math.ceil(pos.h + 1)); save(); }
+}
+/* sections as rows, beds side by side with paths between, wrapping at the plot width */
+function autoLayout(beds, width){
+  let y = MAPGAP, maxW = 0; const W0 = width || 9;
+  P.sections.forEach(sec => { const bs = beds.filter(b => b.section === sec.id); if(!bs.length) return; let x = MAPGAP, rowH = 0;
+    bs.forEach(b => { const f = fp(b); if(x + f.w > W0 && x > MAPGAP){ x = MAPGAP; y += rowH + MAPGAP; rowH = 0; } b.x = r1(x); b.y = r1(y); x += f.w + MAPGAP; rowH = Math.max(rowH, f.h); maxW = Math.max(maxW, x); });
+    y += rowH + MAPGAP * 2; });
+  return {w:maxW, h:y};
+}
+function onMap(b){ return b.x != null && b.y != null; }
+function freeSpot(w, h){
+  const M = P.map, boxes = P.beds.filter(onMap).map(b => Object.assign({x:b.x, y:b.y}, fp(b))).concat(M.items);
+  for(let y = 0.3; y + h <= M.h; y += 0.3) for(let x = 0.3; x + w <= M.w; x += 0.3){ if(!boxes.some(o => x < o.x + o.w + 0.2 && o.x < x + w + 0.2 && y < o.y + o.h + 0.2 && o.y < y + h + 0.2)) return {x:r1(x), y:r1(y)}; }
+  return {x:0.3, y:0.3};
+}
+function overlapsOnMap(b){ const a = Object.assign({x:b.x, y:b.y}, fp(b)); return P.beds.some(o => o !== b && onMap(o) && (() => { const f = fp(o); return a.x < o.x + f.w - 0.01 && o.x < a.x + a.w - 0.01 && a.y < o.y + f.h - 0.01 && o.y < a.y + a.h - 0.01; })()); }
+function mapSVG(sel){
+  const M = P.map, pad = 0.4, fs = Math.max(0.22, Math.min(0.4, Math.max(M.w, M.h) / 40));
+  const grid = []; for(let x = 1; x < M.w; x++) grid.push('<line x1="' + x + '" y1="0" x2="' + x + '" y2="' + M.h + '"/>'); for(let y = 1; y < M.h; y++) grid.push('<line x1="0" y1="' + y + '" x2="' + M.w + '" y2="' + y + '"/>');
+  const feats = M.items.map(f => { const t = FEATURES[f.kind] || FEATURES.other; const s = mapSel === "f:" + f.id;
+    return '<g class="mi' + (s ? " sel" : "") + '" data-mi="f:' + f.id + '" transform="translate(' + f.x + " " + f.y + ')">' + (t.round ? '<ellipse cx="' + f.w / 2 + '" cy="' + f.h / 2 + '" rx="' + f.w / 2 + '" ry="' + f.h / 2 + '" fill="' + t.col + '"/>' : '<rect width="' + f.w + '" height="' + f.h + '" rx="0.08" fill="' + t.col + '"/>') + '<text x="' + f.w / 2 + '" y="' + f.h / 2 + '" font-size="' + fs * 0.9 + '" class="ft">' + esc(f.label || t.name) + "</text></g>"; }).join("");
+  const beds = P.beds.filter(onMap).sort((a, z) => (mapSel === "b:" + a.id) - (mapSel === "b:" + z.id)).map(b => { const f = fp(b), st = PREP[prepOf(b)], s = mapSel === "b:" + b.id, bad = overlapsOnMap(b);
+    let inner = "";
+    if(mapMode === "crops"){ for(let i = 0; i < b.parts; i++){ const p = cropAt(b, i, sel); const seg = b.rot ? {x:f.w / b.parts * i, y:0, w:f.w / b.parts, h:f.h} : {x:0, y:f.h / b.parts * i, w:f.w, h:f.h / b.parts}; inner += '<rect x="' + seg.x + '" y="' + seg.y + '" width="' + seg.w + '" height="' + seg.h + '" style="fill:' + (p ? "var(--fam-" + CROP[p.crop].fam + ")" : "var(--map-soil)") + '"/>' + (p ? '<text x="' + (seg.x + seg.w / 2) + '" y="' + (seg.y + seg.h / 2 + fs * 0.9) + '" font-size="' + fs * 0.75 + '" class="ct">' + esc(CROP[p.crop].name.split(/[ ,(]/)[0]) + "</text>" : ""); } }
+    else inner = '<rect width="' + f.w + '" height="' + f.h + '" fill="' + st.col + '" opacity=".85"/>';
+    for(let i = 1; i < b.parts; i++) inner += b.rot ? '<line class="pl" x1="' + f.w / b.parts * i + '" y1="0" x2="' + f.w / b.parts * i + '" y2="' + f.h + '"/>' : '<line class="pl" x1="0" y1="' + f.h / b.parts * i + '" x2="' + f.w + '" y2="' + f.h / b.parts * i + '"/>';
+    return '<g class="mi bed-mi' + (s ? " sel" : "") + (bad ? " bad" : "") + '" data-mi="b:' + b.id + '" transform="translate(' + b.x + " " + b.y + ')">' + inner + '<rect class="edge" width="' + f.w + '" height="' + f.h + '" rx="0.04"/><text x="' + f.w / 2 + '" y="' + (f.h / 2 - (mapMode === "crops" ? fs * 0.3 : 0)) + '" font-size="' + fs * 1.3 + '" class="bt">' + esc(b.name) + "</text></g>"; }).join("");
+  const n = '<g transform="translate(' + (M.w - 0.6) + ' 0.7) rotate(' + (M.north || 0) + ')" class="north"><path d="M0 -0.45 L0.2 0.25 L0 0.12 L-0.2 0.25 Z"/><text y="-0.55" font-size="' + fs + '">N</text></g>';
+  return '<svg class="plotmap" id="plotmap" viewBox="' + (-pad) + " " + (-pad) + " " + (M.w + pad * 2) + " " + (M.h + pad * 2) + '" role="img" aria-label="Map of your plot, ' + M.w + " by " + M.h + ' metres"><rect class="ground" width="' + M.w + '" height="' + M.h + '"/><g class="grid">' + grid.join("") + "</g>" + feats + beds + n +
+    '<text class="scale" x="0" y="' + (M.h + pad * 0.75) + '" font-size="' + fs * 0.8 + '">' + M.w + " × " + M.h + " m · squares are 1 m</text></svg>";
+}
+function mapPanel(){
+  if(!mapSel) return '<p class="small muted">Drag beds and features into place. Tap one to rotate it or change it.</p>';
+  const [k, id] = mapSel.split(":");
+  if(k === "b"){ const b = bedById(id); if(!b) return ""; return '<div class="map-panel"><b>' + esc(b.name) + '</b><span class="small muted">' + b.len + " × " + b.wid + " m" + (overlapsOnMap(b) ? ' · <span class="bad">overlaps another bed</span>' : "") + '</span><div class="row"><button class="btn small" data-act="map-rot">Rotate</button><button class="btn small" data-act="prep" data-bed="' + b.id + '">' + '<i class="dotc" style="background:' + PREP[prepOf(b)].col + '"></i>' + esc(PREP[prepOf(b)].short) + '</button><button class="btn small ghost" data-act="map-unplace">Take off map</button></div></div>'; }
+  const f = P.map.items.find(x => x.id === id); if(!f) return ""; const t = FEATURES[f.kind] || FEATURES.other;
+  return '<div class="map-panel"><b>' + esc(f.label || t.name) + '</b><div class="row" style="align-items:flex-end"><div class="field" style="margin:0"><label class="small" for="mf-label">Label</label><input type="text" id="mf-label" data-mf="label" value="' + esc(f.label || t.name) + '" style="max-width:150px"></div><div class="field" style="margin:0"><label class="small" for="mf-w">Width (m)</label><input type="number" step="0.1" min="0.2" id="mf-w" data-mf="w" value="' + f.w + '" style="max-width:80px"></div><div class="field" style="margin:0"><label class="small" for="mf-h">Length (m)</label><input type="number" step="0.1" min="0.2" id="mf-h" data-mf="h" value="' + f.h + '" style="max-width:80px"></div><button class="btn small" data-act="map-rot">Rotate</button><button class="btn small ghost danger" data-act="map-del">Remove</button></div></div>';
+}
+function viewMap(sel){
+  mapInit(); const M = P.map, off = P.beds.filter(b => !onMap(b));
+  return '<div class="card map-card"><div class="map-tools no-print"><div class="seg"><button data-act="map-mode" data-m="prep" aria-pressed="' + (mapMode === "prep") + '">Readiness</button><button data-act="map-mode" data-m="crops" aria-pressed="' + (mapMode === "crops") + '">Crops in ' + MON[parse(sel).getMonth()] + '</button></div><details class="map-add"><summary class="btn small">+ Add to map</summary><div class="chips">' + Object.keys(FEATURES).map(k => '<button class="chip" data-act="map-add" data-k="' + k + '">' + FEATURES[k].name + "</button>").join("") + '</div></details><details class="map-add"><summary class="btn small ghost">Plot size</summary><div class="row" style="align-items:flex-end"><div class="field" style="margin:0"><label class="small" for="m-w">Width (m)</label><input type="number" step="0.5" min="2" id="m-w" data-mapsize="w" value="' + M.w + '" style="max-width:90px"></div><div class="field" style="margin:0"><label class="small" for="m-h">Length (m)</label><input type="number" step="0.5" min="2" id="m-h" data-mapsize="h" value="' + M.h + '" style="max-width:90px"></div><button class="btn small" data-act="map-north">Turn north arrow</button><button class="btn small ghost" data-act="map-auto">Lay out beds again</button></div></details></div>' +
+    (off.length ? '<p class="small" style="margin:8px 0">Not on the map yet: ' + off.map(b => '<button class="chip small-chip" data-act="map-place" data-bed="' + b.id + '">+ ' + esc(b.name) + "</button>").join(" ") + "</p>" : "") +
+    '<div class="map-wrap">' + mapSVG(sel) + '</div><div id="map-panel">' + mapPanel() + "</div>" +
+    (mapMode === "prep" ? '<div class="legend">' + PREP.map(s => '<span><i style="background:' + s.col + '"></i>' + esc(s.short) + "</span>").join("") + "</div>" : "") + "</div>";
+}
+/* dragging: move the SVG group directly, save on release; a tap without movement selects */
+let DRAG = null;
+function svgPt(e){ const svg = $("#plotmap"); const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+function mapObj(key){ const [k, id] = key.split(":"); return k === "b" ? bedById(id) : P.map.items.find(x => x.id === id); }
+function objSize(key, o){ return key[0] === "b" ? fp(o) : {w:o.w, h:o.h}; }
+document.addEventListener("pointerdown", e => {
+  const g = e.target.closest && e.target.closest("#plotmap .mi"); if(!g) return;
+  const key = g.dataset.mi, o = mapObj(key); if(!o) return; const p = svgPt(e);
+  DRAG = {key, g, o, dx:p.x - o.x, dy:p.y - o.y, sx:e.clientX, sy:e.clientY, moved:false, x:o.x, y:o.y};
+  g.setPointerCapture(e.pointerId); e.preventDefault();
+});
+document.addEventListener("pointermove", e => {
+  if(!DRAG) return; if(!DRAG.moved && Math.hypot(e.clientX - DRAG.sx, e.clientY - DRAG.sy) < 5) return; DRAG.moved = true;
+  const p = svgPt(e), s = objSize(DRAG.key, DRAG.o);
+  DRAG.x = clamp(Math.round((p.x - DRAG.dx) * 10) / 10, 0, Math.max(0, P.map.w - s.w)); DRAG.y = clamp(Math.round((p.y - DRAG.dy) * 10) / 10, 0, Math.max(0, P.map.h - s.h));
+  DRAG.g.setAttribute("transform", "translate(" + DRAG.x + " " + DRAG.y + ")"); DRAG.g.classList.add("dragging");
+});
+document.addEventListener("pointerup", () => {
+  if(!DRAG) return; const d = DRAG; DRAG = null;
+  if(d.moved){ UNDO.push(JSON.stringify(P)); d.o.x = d.x; d.o.y = d.y; mapSel = d.key; save(); } else mapSel = mapSel === d.key ? null : d.key;
+  render();
+});
+
 /* ---------- rendering ---------- */
 function render(){
   today = iso(new Date()); thisWeek = monday(today);
@@ -340,9 +420,10 @@ function viewGarden(){
   if(!P.beds.length) return '<div class="card empty"><h2>No beds yet</h2><p>Set up your sections and beds.</p><button class="btn primary big" data-act="beds-edit">Set up beds</button></div>';
   const ms = seasonMonths(); const cur = gardenMonth || (today.slice(0, 7) + "-15"); const sel = ms.find(x => x.d === cur) ? cur : ms[3].d;
   const a = ms[0].y + "-10-01", z = (P.year + 1) + "-01-01", total = daysBetween(a, z); const x = s => clamp(daysBetween(a, s) / total * 100, 0, 100);
-  return '<div class="hero"><div><p class="eyebrow">Your beds</p><h1>' + MONTH[parse(sel).getMonth()] + " " + parse(sel).getFullYear() + '</h1></div><div class="row no-print"><button class="btn small" data-act="beds-edit">Edit beds</button><button class="btn small" data-act="print">Print</button></div></div>' + prepSummary() +
+  const seg = '<div class="seg no-print" style="margin-bottom:12px"><button data-act="gview" data-v="list" aria-pressed="' + (gardenView !== "map") + '">Bed by bed</button><button data-act="gview" data-v="map" aria-pressed="' + (gardenView === "map") + '">Plot map</button></div>';
+  return '<div class="hero"><div><p class="eyebrow">Your beds</p><h1>' + MONTH[parse(sel).getMonth()] + " " + parse(sel).getFullYear() + '</h1></div><div class="row no-print"><button class="btn small" data-act="beds-edit">Edit beds</button><button class="btn small" data-act="print">Print</button></div></div>' + prepSummary() + seg +
     '<div class="scroll-x no-print" style="margin-bottom:16px" id="months">' + ms.map(m => '<button class="chip" data-act="month" data-d="' + m.d + '" aria-pressed="' + (m.d === sel) + '">' + MON[m.m] + (m.m === 0 || m === ms[0] ? " ’" + String(m.y).slice(2) : "") + "</button>").join("") + "</div>" +
-    P.sections.map(sec => { const bs = bedsIn(sec); if(!bs.length) return ""; return '<h2 class="section-h">' + esc(sec.name) + '</h2><div class="beds">' + bs.map(b => bedCard(b, sel, x, ms)).join("") + "</div>"; }).join("") +
+    (gardenView === "map" ? viewMap(sel) : P.sections.map(sec => { const bs = bedsIn(sec); if(!bs.length) return ""; return '<h2 class="section-h">' + esc(sec.name) + '</h2><div class="beds">' + bs.map(b => bedCard(b, sel, x, ms)).join("") + "</div>"; }).join("")) +
     '<p class="small muted" style="margin-top:14px">Tap a free space to see what would fit there, or a crop to change it. Striped means it’s ready to pick. The bars under each bed show its whole season.</p>';
 }
 function viewCrops(){
@@ -650,6 +731,15 @@ document.addEventListener("click", e => {
     people: () => { P.people = +el.dataset.n; Object.keys(W.picks).forEach(id => { W.picks[id].amt = defaultAmount(CROP[id]); }); $$('[data-act="people"]').forEach(b => b.setAttribute("aria-pressed", b === el)); $("#amounts").innerHTML = amountsHTML(); spaceSummary(); },
     finish: finishSetup, example,
     "beds-edit": openBedsEditor,
+    gview: () => { gardenView = el.dataset.v; try{ localStorage.setItem("allotment-simple:gview", gardenView); }catch(e){} mapSel = null; render(); },
+    "map-mode": () => { mapMode = el.dataset.m; render(); },
+    "map-add": () => { const t = FEATURES[el.dataset.k], sp = freeSpot(t.w, t.h); const f = {id:uid("f"), kind:el.dataset.k, x:sp.x, y:sp.y, w:t.w, h:t.h, label:""}; change(() => P.map.items.push(f)); mapSel = "f:" + f.id; render(); },
+    "map-rot": () => { const o = mapObj(mapSel); change(() => { if(mapSel[0] === "b") o.rot = !o.rot; else { const w = o.w; o.w = o.h; o.h = w; } const sz = objSize(mapSel, o); o.x = clamp(o.x, 0, Math.max(0, P.map.w - sz.w)); o.y = clamp(o.y, 0, Math.max(0, P.map.h - sz.h)); }); },
+    "map-del": () => { const id = mapSel.split(":")[1]; mapSel = null; change(() => { P.map.items = P.map.items.filter(x => x.id !== id); }, "Removed from the map"); },
+    "map-unplace": () => { const b = mapObj(mapSel); mapSel = null; change(() => { delete b.x; delete b.y; }, b.name + " taken off the map"); },
+    "map-place": () => { const b = bedById(el.dataset.bed), f = fp(b), sp = freeSpot(f.w, f.h); change(() => { b.x = sp.x; b.y = sp.y; }); mapSel = "b:" + b.id; render(); },
+    "map-north": () => change(() => { P.map.north = ((P.map.north || 0) + 45) % 360; }),
+    "map-auto": () => { if(!confirmTwice(el, "Tap again: this moves every bed")) return; change(() => { const r = autoLayout(P.beds, P.map.w); P.map.h = Math.max(P.map.h, Math.ceil(r.h)); }, "Beds laid out in rows by section"); },
     prep: () => prepSheet(bedById(el.dataset.bed)),
     "prep-set": () => { const b = bedById(el.dataset.bed), i = +el.dataset.i; b.prepLog = b.prepLog || {}; for(let k = prepOf(b) + 1; k <= i; k++) b.prepLog[k] = today; b.prep = i; save(); prepSheet(b); render(); },
     "prep-next": () => { const b = bedById(el.dataset.bed); const i = Math.min(5, nextPrep(b) + 1); change(() => { b.prepLog = b.prepLog || {}; b.prepLog[i] = today; b.prep = i; }, b.name + ": " + PREP[i].name.toLowerCase()); },
@@ -679,6 +769,8 @@ document.addEventListener("change", e => {
   if(t.dataset.routine){ P.routine.off[t.dataset.routine] = !t.checked; if(!t.checked) P.routine.off[t.dataset.routine] = true; else delete P.routine.off[t.dataset.routine]; save(); render(); return; }
   if(t.dataset.skipcover){ const b = bedById(t.dataset.skipcover); b.skipCover = t.checked; if(t.checked && prepOf(b) === 1) b.prep = 2; save(); prepSheet(b); render(); return; }
   if(t.dataset.stock){ P.stock[t.dataset.stock] = Math.max(0, Math.round(+t.value || 0)); save(); $$(".stock").forEach(x => x.outerHTML = stockHTML()); if(!$("#sheet")) render(); return; }
+  if(t.dataset.mapsize){ const v = Math.max(2, +t.value || 0); change(() => { P.map[t.dataset.mapsize] = v; }); return; }
+  if(t.dataset.mf){ const o = mapObj(mapSel); change(() => { o[t.dataset.mf] = t.dataset.mf === "label" ? t.value.trim() : Math.max(0.2, +t.value || o[t.dataset.mf]); }); return; }
   if(t.dataset.secname){ const s = sectionById(t.dataset.secname); s.name = t.value.trim() || s.name; save(); return; }
   if(t.dataset.variety){ const id = t.dataset.variety; if(t.id === "c-var"){ $("#c-var-other").hidden = t.value !== "__other"; return; } W.picks[id].variety = t.value; const o = $("#pv-other-" + id); if(o) o.hidden = t.value !== "__other"; return; }
   if(t.dataset.pvother){ W.picks[t.dataset.pvother].other = t.value.trim(); return; }

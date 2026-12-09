@@ -53,6 +53,8 @@ A simple, free planner for an allotment or veg beds. It tells you when to sow, p
 7. **Seed trays and pots**: enter how many Charles Dowding 60-cell trays, Huw Richards 20-cell trays and 7 cm pots you have. Each sowing that starts indoors uses cells from the day it's sown until it's planted out, multi-sown where that suits the crop. The **Trays** tab shows cells in use week by week and warns when you'd need more.
 8. **Regular jobs**: watering, weeding, slug patrols, turning the compost and so on appear on the To do list when they're due. You can switch any of them off.
 
+9. **Plot map**: on the Beds tab, switch to **Plot map** to place beds to scale (1 m grid). Drag beds into place, rotate them, and add paths, a shed, compost bays, water butts, trees and perennials. You can colour the map by readiness or by what's growing in a given month.
+
 The **Calendar** tab shows the year at a glance (sow, plant out, picking) plus a month-by-month list. It prints on one landscape page.
 
 ## Adding features later

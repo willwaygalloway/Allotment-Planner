@@ -250,3 +250,32 @@ table.trays td.ok{background:#D7EBD9}table.trays td.high{background:#F5D27A}tabl
 .lg.tk-ok{background:#D7EBD9}.lg.tk-high{background:#F5D27A}.lg.tk-over{background:#E8806B}
 @media print{table.trays td{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .plist.compact{gap:6px}.plist.compact .pcard{padding:8px 12px}.plist.compact .when{display:inline;margin-left:8px}
+/* v4: plot map */
+:root{--map-soil:#EFE6D8;--map-ground:#F4F1E8;--map-grid:#E1DACB}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--map-soil:#4A4034;--map-ground:#24261F;--map-grid:#34372E}}
+.seg{display:inline-flex;border:1px solid var(--rule-2);border-radius:12px;overflow:hidden;background:var(--sheet)}
+.seg button{appearance:none;border:0;background:none;padding:9px 14px;font:inherit;font-weight:700;font-size:14px;color:var(--ink-2);cursor:pointer;min-height:40px}
+.seg button[aria-pressed="true"]{background:var(--leaf);color:#fff}
+.map-card{padding:12px}
+.map-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-bottom:8px}
+.map-add summary{list-style:none;cursor:pointer}.map-add summary::-webkit-details-marker{display:none}
+.map-add[open]{flex-basis:100%}.map-add[open]>div{margin-top:8px}
+.small-chip{min-height:34px;padding:4px 10px;font-size:13px}
+.map-wrap{border-radius:10px;overflow:hidden;background:var(--map-ground)}
+.plotmap{display:block;width:100%;height:auto;max-height:78vh;user-select:none;-webkit-user-select:none}
+.plotmap .ground{fill:var(--map-ground);stroke:#8A6A4F;stroke-width:.06}
+.plotmap .grid line{stroke:var(--map-grid);stroke-width:.02}
+.plotmap .mi{cursor:grab;touch-action:none}.plotmap .mi.dragging{cursor:grabbing;opacity:.8}
+.plotmap .edge{fill:none;stroke:#8A6A4F;stroke-width:.06}
+.plotmap .mi.sel .edge,.plotmap .mi.sel>rect:first-child,.plotmap .mi.sel>ellipse{stroke:var(--ink);stroke-width:.08;stroke-dasharray:.15 .1}
+.plotmap .mi.bad .edge{stroke:#C8442F;stroke-width:.1}
+.plotmap .pl{stroke:#8A6A4F;stroke-width:.025;stroke-dasharray:.08 .06}
+.plotmap text{text-anchor:middle;dominant-baseline:middle;pointer-events:none;font-family:var(--f-body)}
+.plotmap .bt{font-weight:700;fill:#1C241E;paint-order:stroke;stroke:rgba(255,255,255,.75);stroke-width:.06}
+.plotmap .ft,.plotmap .ct{fill:#1C241E}
+.plotmap .north path{fill:var(--ink-2)}.plotmap .north text{fill:var(--ink-2);font-weight:700}
+.plotmap .scale{text-anchor:start;fill:var(--ink-3)}
+.map-panel{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:10px 0}
+.map-panel .bad{color:var(--alert);font-weight:700}
+.dotc{display:inline-block;width:10px;height:10px;border-radius:50%}
+@media print{.plotmap{max-height:none}.plotmap *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
