@@ -169,4 +169,77 @@ CROPS.forEach(c => { const g = GUIDE[c.id] || {level:"try", eat:[200,1,10,2], ke
 const LEVELS = [["easy", "Staples & easy to grow", "Start here. Reliable crops that forgive a few mistakes."], ["try", "Worth a try", "A bit more care: steady watering, thinning, or a pest to watch for."], ["skill", "For when you’re confident", "Need warmth, a long season, lots of space or netting against pests."]];
 const FAMILIES = {potatoes:"Potatoes", legumes:"Peas & beans", brassicas:"Cabbage family", roots:"Roots", alliums:"Onion family", solanaceae:"Tomato family", cucurbits:"Squash family", salads:"Salads & leaves", herbs:"Herbs", other:"Other"};
 const POPULAR = ["lettuce","radish","beetroot","carrots","bean-bush","bean-runner","peas","courgettes","tomatoes","potato-early","onions-sets","garlic","kale","spinach","leeks","chard"];
-if(typeof module !== "undefined") module.exports = {CROPS, FAMILIES, POPULAR, LEVELS};
+/* How each crop is eaten. [harvest style, what one portion looks like (for two people), weeks of fresh eating, ways to make it last [label, extra months]]
+   Harvest style: "pick" = picked little and often over weeks; "bulk" = harvested in one go and stored; "ground" = stays in the ground and is lifted as needed, often into winter.
+   Portions and storage follow the 2026 "How much food" sheet where it covers the crop. */
+const FOOD = {
+  "aubergine":["pick", "1 large fruit", 10, [["Roast and freeze", 12]]],
+  "basil":["pick", "a handful of leaves", 12, [["Make pesto and freeze", 6]]],
+  "bean-bush":["pick", "a big handful, about 30 pods", 8, [["Blanch and freeze", 8]]],
+  "bean-broad":["pick", "a small bowl shelled (about 600 g in the pod)", 6, [["Blanch and freeze", 8]]],
+  "bean-climbing":["pick", "a big handful, about 25 pods", 9, [["Blanch and freeze", 8]]],
+  "bean-runner":["pick", "8–10 pods, sliced", 10, [["Blanch and freeze", 8]]],
+  "beetroot":["ground", "3 medium roots", 16, [["Leave some in the ground into winter", 2], ["Pickle in jars", 10]]],
+  "calabrese":["pick", "1 main head, or a bowl of side shoots", 8, [["Blanch and freeze", 10]]],
+  "psb-summer":["pick", "a bunch of 8–10 spears", 8, [["Blanch and freeze", 6]]],
+  "psb-early":["pick", "a bunch of 8–10 spears", 8, [["Blanch and freeze", 6]]],
+  "sprouts":["ground", "about 20 sprouts", 12, [["Blanch and freeze", 4]]],
+  "cabbage-spring":["pick", "half a cabbage", 8, []],
+  "cabbage-summer":["pick", "half a cabbage", 8, [["Make sauerkraut", 6]]],
+  "cabbage-winter":["ground", "half a cabbage", 14, [["Make sauerkraut", 6]]],
+  "cauliflower":["bulk", "half a head", 4, [["Blanch and freeze the florets", 12]]],
+  "cauliflower-winter":["bulk", "half a head", 4, [["Blanch and freeze the florets", 8]]],
+  "carrots":["ground", "4–5 medium carrots", 16, [["Leave in the ground into winter", 3], ["Blanch and freeze", 8]]],
+  "celery":["pick", "3–4 sticks", 10, [["Chop and freeze for cooking", 6]]],
+  "celeriac":["ground", "a quarter of a root", 12, [["Lift and store in a box of sand", 3]]],
+  "chicory":["pick", "1 head", 12, []],
+  "coriander":["pick", "a small bunch", 20, [["Chop and freeze in oil", 4]]],
+  "courgettes":["pick", "1–2 medium courgettes", 14, [["Blanch and freeze, or make chutney", 6]]],
+  "cucumbers":["pick", "1 cucumber", 12, [["Pickle in jars", 6]]],
+  "dill":["pick", "a few sprigs", 12, [["Freeze or dry", 4]]],
+  "fennel":["pick", "1 bulb", 10, [["Blanch and freeze", 12]]],
+  "garlic":["bulk", "about 6 cloves", 4, [["Cure and hang somewhere dry", 9]]],
+  "kale":["ground", "two big handfuls of leaves", 30, [["Blanch and freeze", 4]]],
+  "kohlrabi":["pick", "1 bulb", 10, [["Store somewhere cool", 2]]],
+  "leeks":["ground", "2 medium leeks", 20, [["Chop and freeze", 4]]],
+  "lettuce":["pick", "a small head, or two big handfuls of leaves", 30, []],
+  "mustards":["pick", "two handfuls of leaves", 20, []],
+  "oca":["bulk", "a bowl of tubers", 6, [["Store like potatoes", 3]]],
+  "onions-seed":["bulk", "2 medium onions", 4, [["Cure and hang somewhere dry", 9]]],
+  "onions-sets":["bulk", "2 medium onions", 4, [["Cure and hang somewhere dry", 9]]],
+  "napa":["pick", "a quarter of a head", 6, [["Make kimchi", 4]]],
+  "pak-choi":["pick", "1 head", 10, []],
+  "parsley":["pick", "a small bunch", 30, [["Chop and freeze", 4]]],
+  "parsnips":["ground", "2 medium roots", 16, [["Leave in the ground all winter", 2]]],
+  "peas":["pick", "a small bowl shelled (about 400 g in the pod)", 6, [["Blanch and freeze", 10]]],
+  "peppers":["pick", "1 large pepper", 12, [["Chop and freeze", 12]]],
+  "potato-early":["ground", "about 1 kg, a meal’s worth", 6, []],
+  "potato-second":["ground", "about 1 kg, a meal’s worth", 8, [["Store in hessian sacks in the dark", 2]]],
+  "potato-main":["bulk", "about 1 kg, a meal’s worth", 6, [["Store in hessian sacks in the dark", 8]]],
+  "radish":["pick", "a bunch of 8–10", 10, []],
+  "radish-winter":["ground", "1 medium root", 12, [["Store in a box of sand", 2]]],
+  "rocket":["pick", "two handfuls", 20, [["Make pesto", 3]]],
+  "salsify":["ground", "3–4 roots", 12, []],
+  "shallots":["bulk", "4–5 shallots", 4, [["Cure and hang somewhere dry", 8]]],
+  "spinach":["pick", "two big handfuls (it wilts right down)", 20, [["Blanch and freeze", 6]]],
+  "spring-onion":["pick", "a bunch of 6–8", 16, [["Chop and freeze", 6]]],
+  "squash-summer":["pick", "1 squash", 10, []],
+  "squash-winter":["bulk", "about a quarter of a squash", 6, [["Cure, then store somewhere cool and dark", 6]]],
+  "swede":["ground", "half a swede", 16, [["Leave in the ground over winter", 2]]],
+  "sweetcorn":["bulk", "2 cobs", 4, [["Blanch and freeze the kernels", 8]]],
+  "chard":["pick", "a big bunch of leaves", 30, [["Blanch and freeze", 3]]],
+  "tomatoes":["pick", "3–4 tomatoes, or a bowl of cherry tomatoes", 12, [["Make sauce and freeze", 12]]],
+  "turnips":["pick", "3 small turnips", 10, [["Store somewhere cool", 2]]]
+};
+/* sun: "full" crops sulk in shade; "shade" crops cope with part shade and like it in midsummer */
+const SUN_FULL = ["aubergine","basil","bean-bush","bean-climbing","bean-runner","courgettes","cucumbers","peppers","squash-summer","squash-winter","sweetcorn","tomatoes","onions-seed","onions-sets","garlic","shallots","oca"];
+const SUN_SHADE = ["lettuce","spinach","chard","rocket","mustards","pak-choi","parsley","coriander","kale","chicory","radish","beetroot","peas"];
+CROPS.forEach(c => { const f = FOOD[c.id] || ["pick", "", c.eat[2], []]; c.style = f[0]; c.portion = f[1]; c.fresh = f[2]; c.uses = f[3]; c.sun = SUN_FULL.includes(c.id) ? "full" : SUN_SHADE.includes(c.id) ? "shade" : "any"; });
+/* what to grow in each year of a new plot */
+const STAGES_PLOT = [
+  [1, "Year 1: just taken it on", "Clear a few beds well rather than all of them badly. Grow easy staples in what you’ve cleared, and cover the rest with cardboard or sheeting so it’s ready next year."],
+  [2, "Year 2: getting going", "Most beds are workable. Keep the staples, add a few ‘worth a try’ crops, and start sowing little and often."],
+  [3, "Year 3 and beyond", "The whole plot is in use. Rotate crop families round the beds, overwinter crops, and try the trickier ones."]
+];
+
+if(typeof module !== "undefined") module.exports = {CROPS, FAMILIES, POPULAR, LEVELS, FOOD, STAGES_PLOT};

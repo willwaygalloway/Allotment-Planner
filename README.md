@@ -42,20 +42,50 @@ A simple, free planner for an allotment or veg beds. It tells you when to sow, p
 
 ## How the planner works
 
+**Set-up** asks about the plot only; crops come afterwards.
+
 1. **Where you grow** sets your frost dates, which shift every sowing date.
-2. **Sections and beds**: beds are grouped into sections and named 1A, 1B… 2A, 2B… The default bed is 6 × 4 ft (1.8 × 1.2 m). You can set a size for a whole section at once, or copy one bed's size to the rest of its section.
-3. **What to grow**: crops are grouped as *Staples & easy to grow*, *Worth a try* and *For when you're confident*. You can pick a Real Seeds variety for each one.
-4. **How much**: you choose meals a week, how long and portion size. kg = portion × meals a week × weeks × 1.2, then area = kg ÷ typical yield.
-   - Salads and roots such as lettuce, radish and beetroot are split into several smaller sowings a few weeks apart, following Charles Dowding's and the RHS's advice on succession sowing.
-5. **Review**: shows where everything goes before the plan starts. Small sowings can share part of a bed.
+2. **How long you've had the plot.**
+   - Year 1: clear a few beds and grow easy staples.
+   - Year 2: add a few "worth a try" crops.
+   - Year 3 and beyond: the whole plot, plus trickier crops.
 
-6. **Bed readiness**: each bed shows how ready it is, from red to green: needs clearing, cleared & weeded, covered, cardboard down, composted, ready to plant. Each step has a rough time estimate and the amount of compost it needs (10 cm deep, about 100 litres a m²). Unready beds show up on the To do list.
-7. **Seed trays and pots**: enter how many Charles Dowding 60-cell trays, Huw Richards 20-cell trays and 7 cm pots you have. Each sowing that starts indoors uses cells from the day it's sown until it's planted out, multi-sown where that suits the crop. The **Trays** tab shows cells in use week by week and warns when you'd need more.
-8. **Regular jobs**: watering, weeding, slug patrols, turning the compost and so on appear on the To do list when they're due. You can switch any of them off.
+   This decides which crops are suggested first, and whether new beds start as "needs clearing".
+3. **Sections and beds.**
+   - Beds are named 1A, 1B… 2A…; the default is 6 × 4 ft.
+   - You can set each bed's size, number of parts, sun (full sun, part shade, shady) and how ready it is.
+4. **Seed trays and pots.** Charles Dowding 60-cell trays, Huw Richards 20-cell trays and 7 cm pots.
 
-9. **Plot map**: on the Beds tab, switch to **Plot map** to place beds to scale (1 m grid). Drag beds into place, rotate them, and add paths, a shed, compost bays, water butts, trees and perennials. You can colour the map by readiness or by what's growing in a given month.
+**The Crops tab** is where you plan what to grow.
 
-The **Calendar** tab shows the year at a glance (sow, plant out, picking) plus a month-by-month list. It prints on one landscape page.
+- **Choose crops.** They're grouped as easy, worth a try, and for when you're confident.
+- **For each crop, set three things:**
+  - the portion size; each crop says what a portion looks like
+  - meals a week
+  - how you'll use it: fresh only, or also stored, frozen, pickled or left in the ground
+- **How the amount is worked out.** It follows the 2026 "How much food" sheet:
+  - kg = portion × meals a week × weeks eaten × 1.2
+  - weeks eaten = the fresh season, plus the storage months
+  - space = kg ÷ typical yield per m²
+- **Succession.** Salads and roots are split into several smaller sowings a few weeks apart.
+- **Placing crops.** **Put these in my beds** places everything. It uses ready beds first and full sun for crops that need it. Changing an amount re-plans that crop straight away. Sowings you've moved, edited or started stay where they are.
+- **Moving a sowing.** When you move a sowing, each option says whether it fits, is busy, is too shady or isn't ready yet.
+
+**Other features**
+
+- **Bed readiness.** Beds go from red to green: needs clearing, cleared & weeded, covered, cardboard down, composted, ready to plant. Each step comes with time and compost estimates.
+- **Trays.** Shows the cells in use week by week, with shortfall warnings.
+- **Regular jobs.**
+  - The usual jobs, plus a list of ideas you can switch on.
+  - Your own jobs, with how often and in which season.
+  - You can change how often any job comes round.
+  - Picking and lifting jobs are added automatically from what's growing:
+    - crops picked over weeks get a weekly "Pick" job
+    - crops left in the ground get a fortnightly "Lift as you need it" job, which can run into winter
+    - crops harvested in one go get a single "Harvest all" job that says how to store them
+- **Plot map.** Beds to scale, which you can drag and rotate, plus paths, a shed, compost bays and so on. You can colour it by readiness, by what's growing in a given month, or by sun.
+
+The **Calendar** tab shows the year at a glance and prints on one landscape page.
 
 ## Adding features later
 

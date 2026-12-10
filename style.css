@@ -279,3 +279,30 @@ table.trays td.ok{background:#D7EBD9}table.trays td.high{background:#F5D27A}tabl
 .map-panel .bad{color:var(--alert);font-weight:700}
 .dotc{display:inline-block;width:10px;height:10px;border-radius:50%}
 @media print{.plotmap{max-height:none}.plotmap *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+/* v5: crops planner, stages, regular-job editor */
+.crops-top{padding:14px}
+.space-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 6px}
+.space-bar small{display:block;color:var(--ink-3);font-size:12px}.space-bar b{font-size:19px}
+.bad{color:var(--alert);font-weight:700}
+.crop-card{border-left:6px solid var(--fam);padding:14px}
+.cc-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.cc-head h3{flex:1 1 140px;display:flex;align-items:center;gap:6px}
+.cc-head select{flex:1 1 180px;max-width:280px}
+.amount .por{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.amount .por input{width:80px}
+.cc-sum{margin:8px 0 2px}
+.cc-where{margin-top:4px}
+.cc-sow{margin-top:8px}.cc-sow summary{cursor:pointer;font-weight:700;color:var(--ink-2)}.cc-sow .plist{margin:8px 0}
+details.level>summary{list-style:none;cursor:pointer}details.level>summary::-webkit-details-marker{display:none}
+details.level>summary h3::before{content:"▸ ";color:var(--ink-3)}details.level[open]>summary h3::before{content:"▾ "}
+.stage-chip{text-align:left;align-items:flex-start;padding:12px 14px;border-radius:14px;width:100%}
+.stage-chip small{margin-top:3px;line-height:1.35}
+.rh{margin:16px 0 6px;font-size:16px}
+.rlist{display:grid;gap:6px}
+.rrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--rule);border-radius:10px;background:var(--sheet)}
+.rrow.off{opacity:.62}
+.rcheck{flex:1 1 220px}.rcheck small{display:block;font-size:12.5px}
+.rrow select{width:auto;max-width:160px}
+.radd{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.radd input{flex:1 1 200px}.radd select{width:auto}
+.vlist.rlist{max-height:none;overflow:visible}
