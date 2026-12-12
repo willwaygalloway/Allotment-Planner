@@ -1,0 +1,12 @@
+// Deploy settings for the sync Worker (used by sync/setup.sh, or `npx wrangler deploy` in this folder).
+{
+  "name": "allotment-sync",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "d1_databases": [
+    // setup.sh fills in database_id after creating the database
+    { "binding": "DB", "database_name": "allotment-sync", "database_id": "REPLACE_WITH_DATABASE_ID" }
+  ],
+  "vars": { "ALLOWED_ORIGIN": "https://willwaygalloway.github.io" }
+}

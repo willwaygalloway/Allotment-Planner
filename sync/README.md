@@ -12,7 +12,23 @@ The planner can keep one plan in step across a phone and a computer. It doesn't 
 - A free Cloudflare account: https://dash.cloudflare.com/sign-up
 - The two files in this folder: `worker.js` (the service) and `schema.sql` (the table it uses).
 
-## Steps
+## Quickest way: one command (if you have a terminal)
+
+On a computer with Node.js installed:
+
+1. Download or clone this repository.
+2. In a terminal, run `bash sync/setup.sh`.
+
+The script:
+
+- logs you in to Cloudflare in your browser
+- creates the database and its table
+- deploys the Worker, already connected to the database and limited to `https://willwaygalloway.github.io`
+- prints the address to put in `data/sync-config.js`
+
+The deploy settings are in `sync/wrangler.jsonc`. Otherwise, follow the dashboard steps below.
+
+## Steps (in the Cloudflare dashboard, no terminal needed)
 
 1. **Create the database**
    - In the Cloudflare dashboard, go to **Storage & databases › D1 SQL database › Create database**.
