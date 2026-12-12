@@ -38,6 +38,9 @@ A simple, free planner for an allotment or veg beds. It tells you when to sow, p
 | `data/realseeds.js` / `.json` | Real Seeds varieties, updated weekly by the workflow |
 | `scripts/update_realseeds.py` | The catalogue reader. `catalogue_rules.json` says which page feeds which crop |
 | `full/` | The advanced planner (nursery trays, quantities, plan versions, exports). It keeps its own separate plan. |
+| `sync/` | The optional sync service (Cloudflare Worker + D1 table) and how to set it up |
+| `data/sync-config.js` | Where the planner finds the sync service; empty means sync is off |
+| `vendor/qrcode.js` | QR code generator by Kazuhiko Arase (MIT licence) |
 | `fonts/` | Self-hosted fonts (SIL Open Font Licence, see `fonts/licences`), so nothing loads from Google |
 
 ## How the planner works
@@ -84,6 +87,8 @@ A simple, free planner for an allotment or veg beds. It tells you when to sow, p
     - crops left in the ground get a fortnightly "Lift as you need it" job, which can run into winter
     - crops harvested in one go get a single "Harvest all" job that says how to store them
 - **Plot map.** Beds to scale, which you can drag and rotate, plus paths, a shed, compost bays and so on. You can colour it by readiness, by what's growing in a given month, or by sun.
+
+**Sync between devices** (optional): once you've set up the small Cloudflare service in `sync/` (see `sync/README.md`), Settings › Sync between devices gives each plan a private code and QR code. Scan it on another device to use the same plan on both.
 
 The **Calendar** tab shows the year at a glance and prints on one landscape page.
 

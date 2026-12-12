@@ -306,3 +306,5 @@ details.level>summary h3::before{content:"▸ ";color:var(--ink-3)}details.level
 .radd{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
 .radd input{flex:1 1 200px}.radd select{width:auto}
 .vlist.rlist{max-height:none;overflow:visible}
+.qr{display:grid;place-items:center;margin:4px 0 14px}.qr svg{width:220px;height:220px;background:#fff;border-radius:10px;padding:6px}
+.code{font-family:var(--f-mono);letter-spacing:.03em;word-break:break-all}

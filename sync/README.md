@@ -1,0 +1,58 @@
+# Turning on sync between devices
+
+The planner can keep one plan in step across a phone and a computer. It doesn't use accounts.
+
+- On the first device, **Settings › Sync between devices › Start syncing** makes a private sync code.
+- On the other device, you scan its QR code or open its link.
+- Plans are stored by a tiny free service on Cloudflare that you set up once (about 15 minutes).
+- Until you do, the site works exactly as before, saving on each device only.
+
+## What you need
+
+- A free Cloudflare account: https://dash.cloudflare.com/sign-up
+- The two files in this folder: `worker.js` (the service) and `schema.sql` (the table it uses).
+
+## Steps
+
+1. **Create the database**
+   - In the Cloudflare dashboard, go to **Storage & databases › D1 SQL database › Create database**.
+   - Name it `allotment-sync` and create it.
+   - Open the database's **Console** tab.
+   - Paste in everything from `schema.sql` and click **Execute**.
+2. **Create the Worker**
+   - Go to **Compute › Workers & Pages › Create › Start with Hello World**.
+   - Name it `allotment-sync` and click **Deploy**.
+   - Click **Edit code**.
+   - Delete what's there, paste in everything from `worker.js`, and click **Deploy**.
+3. **Connect the two**
+   - In the Worker, go to **Settings › Bindings › Add binding › D1 database**.
+   - Set **Variable name** to `DB` (capitals) and choose `allotment-sync`.
+   - Save, and deploy if it asks.
+4. **Optional: only allow your site**
+   - In the Worker, go to **Settings › Variables and secrets** and add a text variable `ALLOWED_ORIGIN`.
+   - Set its value to your Pages address without a path, for example `https://willwaygalloway.github.io`.
+5. **Check it works**
+   - Open the Worker's address, something like `https://allotment-sync.yourname.workers.dev`.
+   - You should see `{"ok":true,"app":"allotment-sync"}`.
+6. **Tell the planner**
+   - On GitHub, edit `data/sync-config.js` so the line reads `window.SYNC_URL = "https://allotment-sync.yourname.workers.dev";`
+   - Use your Worker's address, with no slash at the end. Commit the change.
+   - The site updates in a minute or two.
+
+## Using it
+
+- **First device:** go to Settings › Sync between devices › **Start syncing**.
+- **Other device:** scan the QR code with the camera, or open the link. Then choose **Use the synced plan**.
+  - You can also paste the link or type the code into Settings on that device.
+- Changes save online about 2 seconds after you make them.
+- The other device picks them up when you switch back to it, or within a minute.
+- **Offline:** the planner keeps working and catches up when you're back online.
+- **If both devices changed the plan before syncing,** the newer version wins and **Undo** brings back the other one.
+- **Stop syncing here** disconnects a device. Its plan stays on it.
+
+## Privacy and limits
+
+- **The sync code works like a password.** Anyone who has it can open and change that plan. The service only stores a scrambled (SHA-256) version of each code, so the database alone can't be used to find or open a plan.
+- **Plans are capped at 1 MB.** A full allotment plan is about 50 KB.
+- **The free Cloudflare plan is plenty.** One person saving all day uses a tiny fraction of the daily allowance. If the site gets busy, Cloudflare's usage page shows how close you are.
+- **Keep a backup.** Save a plan file now and then.

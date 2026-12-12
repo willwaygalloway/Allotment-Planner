@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS plans (
+  key TEXT PRIMARY KEY,
+  rev INTEGER NOT NULL,
+  updated TEXT NOT NULL,
+  data TEXT NOT NULL,
+  touched TEXT NOT NULL
+);

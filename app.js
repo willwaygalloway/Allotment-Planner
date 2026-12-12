@@ -65,10 +65,10 @@ function upgrade(d){
   d.v = 2; return d;
 }
 function load(){ try{ const d = JSON.parse(localStorage.getItem(KEY) || "null"); if(d && d.app === APP) return upgrade(d); }catch(e){} return null; }
-function save(){ P.updated = new Date().toISOString(); try{ localStorage.setItem(KEY, JSON.stringify(P)); }catch(e){} saveLinkedSoon(); showSaved(); }
+function save(){ P.updated = new Date().toISOString(); try{ localStorage.setItem(KEY, JSON.stringify(P)); }catch(e){} saveLinkedSoon(); markDirty(); showSaved(); }
 function change(fn, msg){ UNDO.push(JSON.stringify(P)); if(UNDO.length > 40) UNDO.shift(); fn(); save(); render(); if(msg) toast(msg, true); }
 function undo(){ if(!UNDO.length) return; P = JSON.parse(UNDO.pop()); save(); render(); toast("Undone"); }
-function showSaved(){ const el = $("#saved"); if(el) el.textContent = LINK.handle && LINK.ok ? "Saved to " + LINK.name : "Saved on this device"; }
+function showSaved(){ const el = $("#saved"); if(el) el.textContent = syncOn() ? (SYNC.status || "Synced") : LINK.handle && LINK.ok ? "Saved to " + LINK.name : "Saved on this device"; }
 
 /* ---------- crop timings ---------- */
 const isTransplanted = c => !!(c.huw && c.huw.tp) && c.how !== "direct";
@@ -578,6 +578,7 @@ function viewMore(){
     '<div class="card"><div class="card-h"><h3>Sections &amp; beds</h3><button class="btn small" data-act="beds-edit">Edit beds</button></div><p class="small">' + plural(P.sections.length, "section") + ", " + plural(P.beds.length, "bed") + ", " + r1(totalArea()) + " m² in all.</p></div>" +
     '<div class="card"><div class="card-h"><h3>Seed trays &amp; pots</h3><button class="btn small" data-act="nav" data-view="trays">See trays</button></div>' + stockHTML() + '</div>' +
     '<div class="card"><div class="card-h"><h3>Regular jobs</h3><button class="btn small" data-act="routine-edit">Choose</button></div><p class="small">' + allRoutine().filter(isOn).length + ' switched on, plus picking jobs from what’s growing. They appear on your To do list when due.</p></div>' +
+    syncCard() +
     '<div class="card"><h3>Keep your plan safe</h3><p class="small" style="margin:6px 0 12px">Your plan saves itself in this browser. To use it on another device, or to keep a copy, save a plan file and open it there.' + (window.showSaveFilePicker ? " On this computer you can also link a file so every change is saved into it." : "") + '</p><div class="row"><button class="btn" data-act="file-save">Save plan file</button><button class="btn" data-act="file-open">Open plan file</button>' + (window.showSaveFilePicker ? '<button class="btn" data-act="file-link">' + (LINK.handle ? "Linked: " + esc(LINK.name) : "Link a plan file") + "</button>" : "") + '</div></div>' +
     '<div class="card"><h3>Calendar &amp; printing</h3><p class="small" style="margin:6px 0 12px">Print your sowing calendar, or add every job to your phone’s calendar.</p><div class="row"><button class="btn" data-act="nav" data-view="cal">Sowing calendar</button><button class="btn" data-act="ics">Add jobs to my calendar</button></div></div>' +
     '<div class="card"><h3>Start again</h3><div class="row" style="margin-top:10px"><button class="btn" data-act="setup" data-step="1">Run the setup again</button><button class="btn" data-act="example">Load Huw’s one-bed example</button><button class="btn danger" data-act="reset">Clear everything</button></div></div>' +
@@ -762,6 +763,86 @@ function ics(){
   L.push("END:VCALENDAR"); deliver(new Blob([L.join("\r\n")], {type:"text/calendar"}), "allotment jobs.ics");
 }
 
+/* ---------- sync between devices (optional: needs SYNC_URL, see sync/README.md) ---------- */
+const SKEY = KEY + ":sync";
+const SYNC = {url:String(window.SYNC_URL || "").replace(/\/+$/, ""), st:{}, busy:false, status:"", timer:0};
+try{ SYNC.st = JSON.parse(localStorage.getItem(SKEY) || "null") || {}; }catch(e){}
+const writeS = () => { try{ localStorage.setItem(SKEY, JSON.stringify(SYNC.st)); }catch(e){} };
+const syncOn = () => !!(SYNC.url && SYNC.st.code);
+const CODE_CH = "abcdefghijkmnpqrstuvwxyz23456789";
+function newCode(){ const a = new Uint8Array(26); crypto.getRandomValues(a); return Array.from(a, b => CODE_CH[b % 32]).join(""); }
+const cleanCode = s => { const t = String(s || "").trim(); const m = /[#&?]sync=([a-z0-9-\s]+)/i.exec(t); return (m ? m[1] : t).toLowerCase().replace(/[^a-z0-9]/g, ""); };
+const prettyCode = c => c.match(/.{1,4}/g).join("-");
+const pairLink = () => location.origin + location.pathname + "#sync=" + SYNC.st.code;
+function setSync(t){ SYNC.status = t; showSaved(); }
+async function api(method, code, body){
+  const s = body ? JSON.stringify(body) : undefined;
+  const r = await fetch(SYNC.url + "/plan/" + code, {method, headers:s ? {"Content-Type":"application/json"} : {}, body:s, keepalive:!!s && s.length < 60000, cache:"no-store"});
+  return {status:r.status, j:await r.json().catch(() => ({}))};
+}
+function markDirty(){ if(!syncOn()) return; SYNC.st.dirty = true; writeS(); clearTimeout(SYNC.timer); SYNC.timer = setTimeout(push, 2000); setSync("Saving…"); }
+function applyRemote(j){
+  P = upgrade(j.plan); try{ localStorage.setItem(KEY, JSON.stringify(P)); }catch(e){}
+  SYNC.st.rev = j.rev; SYNC.st.dirty = false; SYNC.st.last = new Date().toISOString(); writeS();
+}
+/* both devices changed the plan: keep the newer one, offer the other as Undo */
+function resolve(j){
+  if((j.updated || "") > (P.updated || "")){ UNDO.push(JSON.stringify(P)); applyRemote(j); render(); setSync("Synced"); toast("Your other device had newer changes, so they’ve been loaded", true); }
+  else { UNDO.push(JSON.stringify(j.plan)); SYNC.st.rev = j.rev; writeS(); SYNC.busy = false; push(); toast("Saved over older changes from your other device", true); }
+}
+async function push(){
+  if(!syncOn() || SYNC.busy) return; if(!navigator.onLine){ setSync("Offline: will sync"); return; }
+  SYNC.busy = true;
+  try{
+    const {status, j} = await api("PUT", SYNC.st.code, {plan:P, baseRev:SYNC.st.rev || 0});
+    if(status === 200){ SYNC.st.rev = j.rev; SYNC.st.dirty = false; SYNC.st.last = new Date().toISOString(); writeS(); setSync("Synced"); }
+    else if(status === 409 && j.conflict){ SYNC.busy = false; resolve(j); return; }
+    else setSync("Couldn’t sync");
+  }catch(e){ setSync("Offline: will sync"); }
+  SYNC.busy = false;
+}
+async function pull(quiet){
+  if(!syncOn() || SYNC.busy || $("#sheet")) return;
+  if(!navigator.onLine){ setSync(SYNC.st.dirty ? "Offline: will sync" : "Offline"); return; }
+  SYNC.busy = true;
+  try{
+    const {status, j} = await api("GET", SYNC.st.code);
+    SYNC.busy = false;
+    if(status === 404){ if(!SYNC.st.rev) push(); else setSync("Sync code not found"); return; }
+    if(status !== 200){ setSync("Couldn’t sync"); return; }
+    if(j.rev === SYNC.st.rev){ if(SYNC.st.dirty) push(); else setSync("Synced"); return; }
+    if(SYNC.st.dirty){ resolve(j); return; }
+    if($("#sheet")) return;
+    applyRemote(j); render(); setSync("Synced"); if(!quiet) toast("Updated from your other device");
+  }catch(e){ SYNC.busy = false; setSync(SYNC.st.dirty ? "Offline: will sync" : "Offline"); }
+}
+function startSync(){ SYNC.st = {code:newCode(), rev:0, dirty:true}; writeS(); push().then(() => pairSheet(true)); render(); }
+function stopSync(){ SYNC.st = {}; writeS(); SYNC.status = ""; render(); toast("This device has stopped syncing. Your plan stays here."); }
+function qrSVG(text){ try{ const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createSvgTag({cellSize:5, margin:2, scalable:true}); }catch(e){ return ""; } }
+function pairSheet(first){
+  ED = {type:"pair"};
+  sheet(first ? "Syncing is on" : "Add another device", '<p style="margin-bottom:12px">' + (first ? "Your plan is now saved online as well as on this device. " : "") + 'On your phone or other computer, scan this code with the camera, or open the link. That device will then load and save the same plan.</p><div class="qr">' + qrSVG(pairLink()) + '</div><div class="field"><label for="pair-link">Link</label><div class="row" style="flex-wrap:nowrap;gap:6px"><input type="text" id="pair-link" readonly value="' + esc(pairLink()) + '"><button class="btn small" data-act="pair-copy">Copy</button></div></div><p class="small">Or type this sync code on the other device (Settings › Sync between devices): <b class="code">' + esc(prettyCode(SYNC.st.code)) + '</b></p><p class="note small" style="margin-top:12px">Keep the code private: anyone who has it can open and change this plan. Saving a plan file now and then is still a good backup.</p>', '<span style="flex:1"></span><button class="btn primary" data-act="close">Done</button>');
+}
+async function joinSync(raw){
+  const code = cleanCode(raw);
+  if(!/^[a-z0-9]{24,64}$/.test(code)){ toast("That doesn’t look like a sync code"); return; }
+  if(!SYNC.url){ toast("Syncing isn’t set up on this website"); return; }
+  let res; try{ res = await api("GET", code); }catch(e){ toast("Couldn’t reach the sync service. Check you’re online."); return; }
+  if(res.status !== 200){ toast("No synced plan with that code"); return; }
+  const j = res.j, here = P.plants.length + P.beds.length > 0 && P.setupDone, there = j.plan;
+  ED = {type:"join", code, j};
+  sheet("Use your synced plan?", '<p style="margin-bottom:10px">Found <b>' + esc(there.name || "a plan") + "</b>: " + plural((there.beds || []).length, "bed") + ", " + plural((there.plants || []).length, "sowing") + ", last changed " + esc(fmtLong((j.updated || "").slice(0, 10))) + ".</p>" + (here ? '<p class="note warn small" style="margin-bottom:10px">This replaces the plan on this device (' + esc(P.name) + ", " + plural(P.plants.length, "sowing") + '). If you might want it, save it as a file first.</p><button class="btn small" data-act="file-save">Save this device’s plan as a file</button>' : ""), '<button class="btn" data-act="close">Cancel</button><span style="flex:1"></span><button class="btn primary" data-act="join-yes">Use the synced plan</button>');
+}
+function joinYes(){ const {code, j} = ED; SYNC.st = {code}; applyRemote(j); P.setupDone = true; try{ localStorage.setItem(KEY, JSON.stringify(P)); }catch(e){} UNDO = []; W = null; closeSheet(); view = "todo"; render(); setSync("Synced"); toast("This device is now synced"); }
+function syncCard(){
+  if(!SYNC.url) return '<div class="card"><h3>Sync between devices</h3><p class="small" style="margin-top:6px">Syncing isn’t switched on for this website yet, so use Save plan file and Open plan file to move your plan. (If you run this site: see <code>sync/README.md</code>.)</p></div>';
+  if(!syncOn()) return '<div class="card"><h3>Sync between devices</h3><p class="small" style="margin:6px 0 12px">Use the same plan on your phone and computer. No account needed: the planner makes a private sync code that you scan on your other device.</p><div class="row"><button class="btn primary" data-act="sync-start">Start syncing</button></div><p class="label" style="margin-top:14px">Already syncing on another device?</p><div class="row" style="flex-wrap:nowrap;gap:6px"><input type="text" id="join-code" placeholder="Paste the link or type the code" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" data-act="sync-join">Link</button></div></div>';
+  return '<div class="card"><div class="card-h"><h3>Sync between devices</h3><span class="small muted">' + esc(SYNC.status || "On") + '</span></div><p class="small" style="margin:6px 0 12px">On. Changes save online a couple of seconds after you make them' + (SYNC.st.last ? "; last synced " + esc(new Date(SYNC.st.last).toLocaleString("en-GB", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"})) : "") + '.</p><div class="row"><button class="btn" data-act="sync-pair">Add another device</button><button class="btn" data-act="sync-now">Sync now</button><button class="btn ghost danger" data-act="sync-stop">Stop syncing here</button></div></div>';
+}
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") pull(); else if(SYNC.st.dirty){ clearTimeout(SYNC.timer); push(); } });
+addEventListener("online", () => { if(SYNC.st.dirty) push(); else pull(); });
+setInterval(() => { if(document.visibilityState === "visible") pull(true); }, 60000);
+
 /* ---------- toast ---------- */
 let tT = 0;
 function toast(msg, canUndo){ let el = $("#toast"); if(!el){ el = document.createElement("div"); el.id = "toast"; el.className = "toast"; el.setAttribute("role", "status"); document.body.appendChild(el); } el.innerHTML = "<span>" + esc(msg) + "</span>" + (canUndo && UNDO.length ? '<button data-act="undo">Undo</button>' : ""); el.hidden = false; clearTimeout(tT); tT = setTimeout(() => el.hidden = true, 5000); }
@@ -776,7 +857,7 @@ document.addEventListener("click", e => {
   const inSetup = !!W && !P.setupDone;
   const A = {
     nav: () => { view = el.dataset.view; closeSheet(); render(); scrollTo(0, 0); },
-    close: () => { closeSheet(); if(W && !P.setupDone && W.before){ P = JSON.parse(W.before); save(); } render(); },
+    close: () => { const t = ED && ED.type; closeSheet(); render(); if(t === "join" && !P.setupDone){ W = {}; setup(0); } },
     undo,
     add: () => wantsSheet(),
     wants: wantsSheet,
@@ -831,6 +912,13 @@ document.addEventListener("click", e => {
     "bed-del": () => { const id = el.dataset.bed; P.beds = P.beds.filter(b => b.id !== id); P.plants.forEach(p => { if(p.bed === id) p.bed = ""; }); save(); refreshBedsEditor(); },
     "file-save": () => deliver(planFile(), "allotment-plan.json"), "file-open": openFile, "file-link": linkFile, reconnect,
     ics,
+    "sync-start": startSync,
+    "sync-join": () => joinSync(($("#join-code") || {}).value),
+    "join-yes": joinYes,
+    "sync-pair": () => pairSheet(false),
+    "sync-now": async () => { if(SYNC.st.dirty) await push(); await pull(); render(); },
+    "sync-stop": () => { if(confirmTwice(el, "Tap again to stop")) stopSync(); },
+    "pair-copy": async () => { try{ await navigator.clipboard.writeText(pairLink()); toast("Link copied"); }catch(e){ $("#pair-link").select(); } },
     reset: () => { if(!confirmTwice(el, "Tap again to clear everything")) return; UNDO.push(JSON.stringify(P)); P = blank(); W = {}; save(); render(); setup(0); }
   };
   if(A[a]){ e.preventDefault(); A[a](); }
@@ -866,7 +954,10 @@ document.addEventListener("keydown", e => { if(e.key === "Escape" && $("#sheet")
   P = load() || blank();
   await restoreLink();
   render();
-  if(!P.setupDone){ W = {picks:{}}; setup(0); }
+  const hm = /[#&]sync=([a-z0-9-]+)/i.exec(location.hash);
+  if(hm){ history.replaceState(null, "", location.pathname + location.search); await joinSync(hm[1]); }
+  else if(!P.setupDone){ W = {}; setup(0); }
+  pull(true);
   window.__plan = {get P(){ return P; }, datesOf, checks, fillers, amountPlan, CROP, trayUse, startOf, prepLeft, routineDue, harvestDue, issuesOf};
 })();
 })();
