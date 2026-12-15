@@ -21,7 +21,7 @@ A free, static allotment planner hosted on GitHub Pages (https://willwaygalloway
 - **Sync between devices** (optional)
   - This uses the Cloudflare Worker and D1 database in `sync/`, keyed by the SHA-256 hash of a private sync code.
   - In the client, sync state lives in localStorage `allotment-simple:sync`. `push()` runs 2 s after a save, and `pull()` runs when the page regains focus, when it comes back online, and every 60 s. On a conflict the newer plan wins and the other is kept as Undo.
-  - Sync stays off while `data/sync-config.js` has an empty `SYNC_URL`.
+  - `data/sync-config.js` holds `SYNC_URL`; sync stays off if it's empty.
 - **Storage:** the plan lives in localStorage `allotment-simple:plan`. On desktop Chrome, you can also save and open a plan file or link a file (File System Access).
 
 ## Files
@@ -61,9 +61,6 @@ node tests/sync.js                     # two devices pairing and syncing against
 
 ## Still to do
 
-1. **Deploy the sync service.** From this folder on Will's computer, run `bash sync/setup.sh`. It logs in to Cloudflare in the browser, creates the D1 database and table, and deploys the Worker with `ALLOWED_ORIGIN` set to `https://willwaygalloway.github.io`.
-   - Put the printed `https://allotment-sync.<name>.workers.dev` address into `data/sync-config.js`.
-   - Check `node tests/sync.js` still passes against the live service (map `SYNC_URL` to it), then commit and push.
-   - Afterwards, tell Will to use Settings › Sync between devices › Start syncing, then scan the QR code on his phone.
+1. **Sync is deployed** (Dec 2026) at `https://allotment-sync.willwaygalloway.workers.dev` (Cloudflare account "Default account", D1 database `allotment-sync`, id in `sync/wrangler.jsonc`). To redeploy from a cloud session: the environment holds a Cloudflare API token for api.cloudflare.com, so run `npx wrangler@4 deploy` in `sync/` with `CLOUDFLARE_API_TOKEN=proxy-injected CLOUDFLARE_ACCOUNT_ID=af0fd80709b208ad437c0c6314891c14 WRANGLER_SEND_METRICS=false`. Will then uses Settings › Sync between devices › Start syncing and scans the QR code on his phone.
 2. **Salads:** consider cut-and-come-again spacing (about 100 plants per m², as on Will's sheet). `density()` currently gives "1 plant per sowing" for lettuce.
 3. **Will's own crops:** he plans to give his list of crops, sowing dates and real tray numbers. His sheet had 70 HR20 cells, 120 CD60 cells and 38 pots. Enter these through the app (or his plan file), not the code, then report tray clashes and when cells free up.

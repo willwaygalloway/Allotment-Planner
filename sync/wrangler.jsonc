@@ -6,7 +6,7 @@
   "workers_dev": true,
   "d1_databases": [
     // setup.sh fills in database_id after creating the database
-    { "binding": "DB", "database_name": "allotment-sync", "database_id": "REPLACE_WITH_DATABASE_ID" }
+    { "binding": "DB", "database_name": "allotment-sync", "database_id": "87a9fef4-f94e-45da-bd3a-c9105bdf80fa" }
   ],
   "vars": { "ALLOWED_ORIGIN": "https://willwaygalloway.github.io" }
 }
