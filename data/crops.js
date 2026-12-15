@@ -234,6 +234,12 @@ const FOOD = {
 /* sun: "full" crops sulk in shade; "shade" crops cope with part shade and like it in midsummer */
 const SUN_FULL = ["aubergine","basil","bean-bush","bean-climbing","bean-runner","courgettes","cucumbers","peppers","squash-summer","squash-winter","sweetcorn","tomatoes","onions-seed","onions-sets","garlic","shallots","oca"];
 const SUN_SHADE = ["lettuce","spinach","chard","rocket","mustards","pak-choi","parsley","coriander","kale","chicory","radish","beetroot","peas"];
+/* Standard portion for one adult, in grams. 80 g is the NHS "one of your 5 a day" portion of veg
+   (3 heaped tablespoons, or a cereal bowl of salad). Potatoes don't count towards 5 a day; a main-meal
+   portion is about 200 g. Garlic, herbs and spring onions are flavourings, so their portions are small. */
+const STD = {"potato-early":200, "potato-second":200, "potato-main":200, "garlic":5, "basil":5, "coriander":5, "dill":3, "parsley":5,
+  "spring-onion":30, "shallots":40, "rocket":40, "mustards":40, "radish":40, "onions-sets":75, "onions-seed":75, "squash-winter":120};
+CROPS.forEach(c => { c.std = STD[c.id] || 80; });
 CROPS.forEach(c => { const f = FOOD[c.id] || ["pick", "", c.eat[2], []]; c.style = f[0]; c.portion = f[1]; c.fresh = f[2]; c.uses = f[3]; c.sun = SUN_FULL.includes(c.id) ? "full" : SUN_SHADE.includes(c.id) ? "shade" : "any"; });
 /* what to grow in each year of a new plot */
 const STAGES_PLOT = [

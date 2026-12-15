@@ -512,3 +512,45 @@ body{background:var(--paper)}
   *,*::before,*::after,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none !important;transition:none !important}
 }
 @media print{#main,.top,.nav{view-transition-name:none}}
+
+/* ============ v9: plot map on touch screens, planted beds, seed order, gaps ============ */
+.map-ctl{display:flex;gap:8px;align-items:center}
+.map-ctl .zoom{display:inline-flex;gap:4px}
+.map-ctl .zoom .btn{min-width:44px;font-size:20px;line-height:1}
+.map-ctl .btn[disabled]{opacity:.4;cursor:default}
+.move-tog[aria-pressed="true"]{background:var(--leaf);border-color:var(--leaf);color:var(--leaf-ink)}
+.map-wrap{overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.map-wrap.zoomed .plotmap{width:calc(100% * var(--zoom));max-width:none;max-height:none}
+.plotmap .mi{touch-action:manipulation;cursor:pointer}
+.map-wrap.moving .plotmap .mi{touch-action:none;cursor:grab}
+@media (pointer:fine){.plotmap .mi{cursor:grab}}
+.map-wrap.moving{outline:2px dashed var(--leaf);outline-offset:-2px}
+.nudge{display:flex;gap:4px;align-items:center;flex-basis:100%}
+.nudge .btn{min-width:46px;font-size:18px}
+.nudge .small{margin-right:4px}
+.prep-steps .planted-step{margin-top:6px}
+.what-card{border-left:5px solid #6A4C93}
+.what-btn{margin:0 0 8px}
+.ex-list .plist{margin-bottom:8px}
+.linkish{appearance:none;background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--leaf);text-decoration:underline;cursor:pointer}
+.note.succ{background:var(--frost-soft);margin-top:8px}
+.seed-line{margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--sheet-2)}
+.seed-line label{display:inline-flex;align-items:center;gap:8px;margin-top:6px;font-weight:700}
+.seed-line input{width:96px;min-height:38px}
+.seed-line .bad{color:var(--alert);font-weight:700}
+#so-text{width:100%;min-height:150px;padding:10px 12px;border:1px solid var(--rule-2);border-radius:10px;background:var(--sheet);font:inherit;resize:vertical}
+.so-list{display:grid;gap:8px}
+.so-row{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--rule);border-radius:10px;background:var(--sheet)}
+.so-row.unmatched{border-style:dashed}
+.so-use input{width:24px;height:24px;margin-top:2px;accent-color:var(--leaf)}
+.so-main{flex:1;min-width:0}
+.so-line{display:block;margin-bottom:6px;overflow-wrap:anywhere}
+.so-fields{display:grid;grid-template-columns:1.2fr 1fr 90px;gap:6px}
+.so-fields select,.so-fields input{min-height:40px;width:100%;min-width:0}
+@media (max-width:520px){.so-fields{grid-template-columns:1fr 1fr}.so-fields select{grid-column:1/-1}}
+.gap-list{list-style:none;margin:0;padding:0}
+.gap-list li{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:space-between;align-items:flex-start;padding:12px 0;border-top:1px solid var(--rule)}
+.gap-list li:first-child{border-top:0}
+.gap-list li>div:first-child{flex:1 1 320px;min-width:0}
+.gap-list p{margin-top:4px}
+.gaps .card-h{flex-wrap:wrap}

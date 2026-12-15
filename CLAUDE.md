@@ -8,11 +8,17 @@ A free, static allotment planner hosted on GitHub Pages (https://willwaygalloway
 - **Tabs:** To do, Beds (bed by bed, or a draggable plot map), Calendar (printable year grid), Trays, Crops. Settings is the gear icon.
 - **Beds**
   - Beds sit in sections and are named 1A, 1B… 2A…; the default size is 1.8 × 1.2 m (6 × 4 ft).
-  - Each bed has parts (A–H), a cover flag, sun (`full` / `part` / `shade`), and a readiness stage `prep` 0–5: needs clearing → cleared → covered → cardboard → composted → ready. Each stage has time and compost estimates (`PREP`).
+  - Each bed has parts (A–H), a cover flag, sun (`full` / `part` / `shade`), and a readiness stage `prep` 0–6: needs clearing → cleared → covered → cardboard → composted → ready → planted. Each stage has time and compost estimates (`PREP`). 6 ("Planted") counts as ready; `prepShown()` shows Planted whenever something is growing now, and `needsWhat()` beds (Planted, nothing entered) are filled last and prompt "What's growing here?" on To do and Beds.
+  - Crops already in the ground are plantings with `existing:true` (`existingSheet()`): crop, variety, part, `count`, planted date (in `done`), expected harvest and clear (in `dates`), `note`. They use no trays and skip the sowing-month checks.
   - Map position is `x`, `y` and `rot`, in metres.
 - **Crops tab: the planning heart**
   - `P.wants` holds one entry per crop: `{crop, variety, amt:{pw, por, use}}`.
   - The amount follows Will's 2026 spreadsheet: kg = portion g × meals a week × weeks ÷ 1000 × 1.2. Weeks = the crop's fresh season + the storage months of the chosen use (`FOOD` in `data/crops.js`). Area = kg ÷ yield (`eat[3]`).
+  - Portions default to standard sizes per person (`STD` in `data/crops.js`: 80 g, the NHS 5-a-day portion; potatoes 200 g; flavourings less) × people (`stdPortion()`).
+  - Seeds: `seedsFor()` (×1.3 in modules, ×2 sown direct, ×1.1 sets/tubers). `w.seeds` is seeds you have; `w.packets` lists varieties. "Seed order" (`orderSheet()`, `readOrderLine()`) matches pasted lines to Real Seeds varieties, then crop names and `ALIAS`.
+  - Crops with `succ` get a "Sow little and often" note (`successionNote()`).
+  - `placeShifted()` moves a sowing up to two months either way (within `sowOK()` months) when there's no room on its date. `P.indoors` (greenhouse or windowsill) allows hardy crops' under-cover months.
+  - Beds tab "Gaps to fill" (`seasonGaps()`, `gapIdeas()`, `useShare()`): free runs of 6+ weeks, Mar–Oct, with a crop to start in modules so it's planted the week space frees (fixed `dates.plant`). Your own crops score first.
   - `replanCrop()` and `fillAll()` place sowings across bed parts. They prefer ready beds and full sun for sun-lovers (`spacePenalty`).
   - Sowings the user moved, edited or started (`p.pin`, `p.done`, or not `p.m`) are never moved by the planner.
 - **Plantings** (`P.plants`): `{crop, month, half, yr, bed, part, span, area, variety, dates, done, m, pin, start}`. `datesOf(p)` works out sow → plant → harvest → clear from the crop timings, the frost dates, and any fixed or done dates. `checks(p)` returns the warnings: clashes, frost, sun, bed not ready, trays full.
@@ -22,6 +28,7 @@ A free, static allotment planner hosted on GitHub Pages (https://willwaygalloway
   - This uses the Cloudflare Worker and D1 database in `sync/`, keyed by the SHA-256 hash of a private sync code.
   - In the client, sync state lives in localStorage `allotment-simple:sync`. `push()` runs 2 s after a save, and `pull()` runs when the page regains focus, when it comes back online, and every 60 s. On a conflict the newer plan wins and the other is kept as Undo.
   - `data/sync-config.js` holds `SYNC_URL`; sync stays off if it's empty.
+- **Plot map on phones:** a tap selects and the page scrolls; dragging needs "Move things" on (`mapMove`), except with a mouse. Arrow buttons nudge 10 cm; −/+ zoom (`mapZoom`).
 - **Storage:** the plan lives in localStorage `allotment-simple:plan`. On desktop Chrome, you can also save and open a plan file or link a file (File System Access).
 
 ## Files
@@ -52,10 +59,11 @@ python3 -m http.server 8766            # in the repo root, then open http://loca
 node tests/sync-server.mjs             # local copy of the sync service on :8787 (Node 22+, uses node:sqlite)
 node tests/flow.js                     # set-up → choose crops → edit amounts → move a sowing → regular jobs
 node tests/sync.js                     # two devices pairing and syncing against the local sync service
+node tests/features.js                 # map on a phone, planted beds, standard portions, seed order, gaps
 ```
 
 - The tests need Playwright with Chromium. Screenshots go to `tests/shots/` (gitignored); look at them after UI changes.
-- `flow.js` should print `errors []` for both desk and phone.
+- `flow.js` and `features.js` should print `errors []` for both desk and phone; `features.js` prints `FAIL` for any check that doesn't hold.
 - `sync.js` logs one expected `409 (Conflict)` from the conflict test.
 - `window.__plan` exposes `P` and some helpers for tests.
 
@@ -63,5 +71,6 @@ node tests/sync.js                     # two devices pairing and syncing against
 
 1. **Sync is deployed** (Dec 2026) at `https://allotment-sync.willwaygalloway.workers.dev` (Cloudflare account "Default account", D1 database `allotment-sync`, id in `sync/wrangler.jsonc`). To redeploy from a cloud session: the environment holds a Cloudflare API token for api.cloudflare.com, so run `npx wrangler@4 deploy` in `sync/` with `CLOUDFLARE_API_TOKEN=proxy-injected CLOUDFLARE_ACCOUNT_ID=af0fd80709b208ad437c0c6314891c14 WRANGLER_SEND_METRICS=false`. Will then uses Settings › Sync between devices › Start syncing and scans the QR code on his phone.
 2. **Looks (live on `main`, Dec 2026):** Settings › Look offers three looks, kept per device in localStorage `allotment-simple:look` (an inline script in `index.html` applies it before first paint): "Potting bench" (default, the `v6`/`v7` blocks in `style.css`), "Seed packet" (`[data-look="seed"]`, Fraunces headings, ink outlines) and "Soil and chalk" (`[data-look="soil"]`, dark, Kalam headings). Motion is in the `v8` block: tab changes slide by direction via the View Transitions API (`turnPage()`), sheets slide up and close with an animation, and all of it is off under reduced motion. Check all three looks after UI changes.
-3. **Salads:** consider cut-and-come-again spacing (about 100 plants per m², as on Will's sheet). `density()` currently gives "1 plant per sowing" for lettuce.
-4. **Will's own crops:** he plans to give his list of crops, sowing dates and real tray numbers. His sheet had 70 HR20 cells, 120 CD60 cells and 38 pots. Enter these through the app (or his plan file), not the code, then report tray clashes and when cells free up.
+3. **New features on branch `claude/wizardly-gates-x10zwi`** (Dec 2026): phone map, Planted beds, standard portions, seed order, gaps to fill. Not on `main` until Will has tried them.
+4. **Salads:** consider cut-and-come-again spacing (about 100 plants per m², as on Will's sheet). `density()` currently gives "1 plant per sowing" for lettuce.
+5. **Will's own crops:** he plans to give his list of crops, sowing dates and real tray numbers. His sheet had 70 HR20 cells, 120 CD60 cells and 38 pots. Enter these through the app (or his plan file), not the code, then report tray clashes and when cells free up.
