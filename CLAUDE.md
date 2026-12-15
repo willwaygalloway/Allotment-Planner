@@ -1,6 +1,6 @@
 # Allotment Planner: notes for Claude
 
-A free, static allotment planner hosted on GitHub Pages (https://willwaygalloway.github.io/allotment-planner/). It's plain HTML, CSS and JavaScript with no build step, no framework and no npm dependencies for the site itself. The owner is Will, who has an allotment in the UK. He's not a developer, so explain things in plain words and do the technical steps for him where you can.
+A free, static allotment planner hosted on GitHub Pages (https://willwaygalloway.github.io/Allotment-Planner/ — the capitals matter: the lowercase address is a 404). It's plain HTML, CSS and JavaScript with no build step, no framework and no npm dependencies for the site itself. The owner is Will, who has an allotment in the UK. He's not a developer, so explain things in plain words and do the technical steps for him where you can.
 
 ## What it does
 
