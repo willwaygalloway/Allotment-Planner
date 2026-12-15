@@ -578,6 +578,7 @@ function viewMore(){
     '<div class="card"><div class="card-h"><h3>Sections &amp; beds</h3><button class="btn small" data-act="beds-edit">Edit beds</button></div><p class="small">' + plural(P.sections.length, "section") + ", " + plural(P.beds.length, "bed") + ", " + r1(totalArea()) + " m² in all.</p></div>" +
     '<div class="card"><div class="card-h"><h3>Seed trays &amp; pots</h3><button class="btn small" data-act="nav" data-view="trays">See trays</button></div>' + stockHTML() + '</div>' +
     '<div class="card"><div class="card-h"><h3>Regular jobs</h3><button class="btn small" data-act="routine-edit">Choose</button></div><p class="small">' + allRoutine().filter(isOn).length + ' switched on, plus picking jobs from what’s growing. They appear on your To do list when due.</p></div>' +
+    '<div class="card"><h3>Look</h3><p class="small muted" style="margin:4px 0 12px">Choose how the planner looks on this device. Your plan stays the same.</p><div class="looks">' + LOOKS.map(l => '<button class="look-opt" data-act="look" data-look="' + l[0] + '" aria-pressed="' + (getLook() === l[0]) + '"><span class="look-sw look-' + l[0] + '" aria-hidden="true"><i></i><i></i><i></i></span><b>' + l[1] + '</b><span class="small muted">' + l[2] + '</span></button>').join("") + '</div></div>' +
     syncCard() +
     '<div class="card"><h3>Keep your plan safe</h3><p class="small" style="margin:6px 0 12px">Your plan saves itself in this browser. To use it on another device, or to keep a copy, save a plan file and open it there.' + (window.showSaveFilePicker ? " On this computer you can also link a file so every change is saved into it." : "") + '</p><div class="row"><button class="btn" data-act="file-save">Save plan file</button><button class="btn" data-act="file-open">Open plan file</button>' + (window.showSaveFilePicker ? '<button class="btn" data-act="file-link">' + (LINK.handle ? "Linked: " + esc(LINK.name) : "Link a plan file") + "</button>" : "") + '</div></div>' +
     '<div class="card"><h3>Calendar &amp; printing</h3><p class="small" style="margin:6px 0 12px">Print your sowing calendar, or add every job to your phone’s calendar.</p><div class="row"><button class="btn" data-act="nav" data-view="cal">Sowing calendar</button><button class="btn" data-act="ics">Add jobs to my calendar</button></div></div>' +
@@ -587,7 +588,18 @@ function viewMore(){
 
 /* ---------- sheets ---------- */
 function sheet(title, body, foot, wide){ const old = $("#sheet"); if(old) old.remove(); const w = document.createElement("div"); w.className = "sheet-wrap"; w.id = "sheet"; w.innerHTML = '<div class="scrim" data-act="close"></div><div class="sheet' + (wide ? " wide" : "") + '" role="dialog" aria-modal="true" aria-labelledby="sheet-t"><div class="sheet-h"><h2 id="sheet-t">' + esc(title) + '</h2><button class="btn small ghost" data-act="close">Close</button></div><div id="sheet-body">' + body + "</div>" + (foot ? '<div class="foot">' + foot + "</div>" : "") + "</div>"; document.body.appendChild(w); document.body.style.overflow = "hidden"; const h = $("#sheet-t"); h.tabIndex = -1; h.focus(); }
-function closeSheet(){ const s = $("#sheet"); if(s) s.remove(); document.body.style.overflow = ""; ED = null; }
+function closeSheet(){ const s = $("#sheet"); if(s){ if(calm()) s.remove(); else { s.id = ""; s.classList.add("closing"); setTimeout(() => s.remove(), 180); } } document.body.style.overflow = ""; ED = null; }
+/* motion: tabs slide in the direction you move; off when the device asks for less motion */
+const calm = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+function turnPage(fn){
+  if(calm()) return fn();
+  if(document.startViewTransition) return document.startViewTransition(fn);
+  fn(); const m = $("#main"); m.classList.remove("enter"); void m.offsetWidth; m.classList.add("enter");
+}
+/* look: three styles to choose from in Settings, kept on this device only */
+const LOOKS = [["bench", "Potting bench", "Calm green-grey with white cards"], ["seed", "Seed packet", "Bold print colours and strong outlines"], ["soil", "Soil and chalk", "Dark and earthy, with hand-written headings"]];
+const getLook = () => document.documentElement.dataset.look || "bench";
+function setLook(l){ if(l === "bench") delete document.documentElement.dataset.look; else document.documentElement.dataset.look = l; try{ localStorage.setItem("allotment-simple:look", l); }catch(e){} const m = $('meta[name="theme-color"]'); if(m) m.content = getComputedStyle(document.documentElement).getPropertyValue("--head").trim() || "#2B6643"; }
 let ED = null;
 const varietiesOf = id => RS.filter(v => v.crop === id);
 function varietySelect(id, cropId, value){
@@ -856,7 +868,8 @@ document.addEventListener("click", e => {
   const a = el.dataset.act || (el.dataset.view ? "nav" : "");
   const inSetup = !!W && !P.setupDone;
   const A = {
-    nav: () => { view = el.dataset.view; closeSheet(); render(); scrollTo(0, 0); },
+    nav: () => { const to = el.dataset.view; if(to === view && !$("#sheet")){ scrollTo(0, 0); return; } const order = ["todo", "garden", "cal", "trays", "crops", "more"]; document.documentElement.dataset.dir = order.indexOf(to) < order.indexOf(view) ? "back" : "fwd"; closeSheet(); turnPage(() => { view = to; render(); scrollTo(0, 0); }); },
+    look: () => { setLook(el.dataset.look); render(); },
     close: () => { const t = ED && ED.type; closeSheet(); render(); if(t === "join" && !P.setupDone){ W = {}; setup(0); } },
     undo,
     add: () => wantsSheet(),
@@ -957,6 +970,7 @@ document.addEventListener("keydown", e => { if(e.key === "Escape" && $("#sheet")
   const hm = /[#&]sync=([a-z0-9-]+)/i.exec(location.hash);
   if(hm){ history.replaceState(null, "", location.pathname + location.search); await joinSync(hm[1]); }
   else if(!P.setupDone){ W = {}; setup(0); }
+  setLook(getLook());
   pull(true);
   window.__plan = {get P(){ return P; }, datesOf, checks, fillers, amountPlan, CROP, trayUse, startOf, prepLeft, routineDue, harvestDue, issuesOf};
 })();

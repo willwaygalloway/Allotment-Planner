@@ -409,3 +409,106 @@ body{background:var(--paper)}
 .kind.routine{border-left:1px solid var(--rule)}
 /* toast: don't squash to half the screen on phones */
 .toast{width:max-content}
+
+/* ============ v8: three looks (Settings › Look) and motion ============ */
+@font-face{font-family:"Fraunces";font-weight:900;font-display:swap;src:url(fonts/fraunces-latin-900-normal.woff2) format("woff2")}
+@font-face{font-family:"Kalam";font-weight:700;font-display:swap;src:url(fonts/kalam-latin-700-normal.woff2) format("woff2")}
+
+/* look picker */
+.looks{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.look-opt{appearance:none;text-align:left;display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid var(--rule-2);border-radius:12px;background:var(--sheet);cursor:pointer;color:inherit}
+.look-opt[aria-pressed="true"]{border-color:var(--leaf);box-shadow:0 0 0 2px var(--leaf)}
+.look-opt:focus-visible{outline:3px solid var(--frost);outline-offset:2px}
+.look-sw{display:flex;height:34px;border-radius:7px;overflow:hidden;margin-bottom:6px;border:1px solid rgba(0,0,0,.12)}
+.look-sw i{flex:1}
+.look-bench i:nth-child(1){background:#22472F}.look-bench i:nth-child(2){background:#E9EDE3}.look-bench i:nth-child(3){background:#FFFFFF}
+.look-seed i:nth-child(1){background:#B4381F}.look-seed i:nth-child(2){background:#DCE9EF}.look-seed i:nth-child(3){background:#F7C948}
+.look-soil i:nth-child(1){background:#16110D}.look-soil i:nth-child(2){background:#2E251E}.look-soil i:nth-child(3){background:#9BD27F}
+
+/* ---- Seed packet: printed colour, ink outlines, catalogue headings ---- */
+:root[data-look="seed"]{
+  --paper:#DCE9EF;--sheet:#FFFFFF;--sheet-2:#EEF5F8;--ink:#1C2A30;--ink-2:#3B4B52;--ink-3:#56666D;--rule:#C3D3DA;--rule-2:#1C2A30;
+  --leaf:#1F6B4E;--leaf-2:#174F3A;--leaf-soft:#DDEFE4;--leaf-ink:#FFFFFF;--soil:#E9DCC6;
+  --warn:#7E5200;--warn-soft:#FCEFCB;--alert:#A82E1C;--alert-soft:#F9E0DA;--frost:#245F8A;--frost-soft:#DCEBF6;
+  --head:#B4381F;--head-ink:#FFF7EE;--head-soft:rgba(255,247,238,.18);
+  --tag:#F7C948;--tag-ink:#1C2A30;
+  --r:10px;--shadow:3px 3px 0 #1C2A30;--f-display:"Fraunces",Georgia,serif;
+}
+[data-look="seed"] h1{font-size:clamp(32px,7vw,46px);letter-spacing:-.02em}
+[data-look="seed"] h2,[data-look="seed"] h3{letter-spacing:-.005em}
+[data-look="seed"] .card,[data-look="seed"] .bed{border:2px solid var(--ink);box-shadow:var(--shadow)}
+[data-look="seed"] .crop-card{border-left:2px solid var(--ink)}
+[data-look="seed"] .btn{border:2px solid var(--ink);box-shadow:2px 2px 0 var(--ink)}
+[data-look="seed"] .chip{border:1.5px solid var(--ink)}
+[data-look="seed"] .btn.ghost{border-color:transparent;box-shadow:none}
+[data-look="seed"] .btn:active,[data-look="seed"] .chip:active{transform:translate(2px,2px);box-shadow:none}
+[data-look="seed"] .btn.primary{border-color:var(--ink)}
+[data-look="seed"] .chip[aria-pressed="true"]{border-color:var(--ink)}
+[data-look="seed"] .top{box-shadow:none;border-bottom:3px solid var(--ink)}
+[data-look="seed"] .nav{border-top:2px solid var(--ink);box-shadow:none}
+@media (min-width:760px){[data-look="seed"] .nav{border:0}}
+[data-look="seed"] .sheet{border:2px solid var(--ink)}
+[data-look="seed"] .note{border:1.5px solid currentColor}
+[data-look="seed"] .eyebrow{box-shadow:none}
+[data-look="seed"] .look-opt{border:2px solid var(--ink)}
+[data-look="seed"] .look-opt[aria-pressed="true"]{box-shadow:3px 3px 0 var(--leaf);border-color:var(--leaf)}
+[data-look="seed"] .toast{border:2px solid var(--head-ink)}
+
+/* ---- Soil and chalk: dark and earthy, hand-written headings ---- */
+:root[data-look="soil"]{
+  --paper:#221B15;--sheet:#2E251E;--sheet-2:#382D24;--ink:#F2EADF;--ink-2:#D6CBBC;--ink-3:#AD9F90;--rule:#45382D;--rule-2:#5E4E40;
+  --leaf:#9BD27F;--leaf-2:#B6E09E;--leaf-soft:#2E3B23;--leaf-ink:#15200F;--soil:#3A2F25;--timber:#C29B78;
+  --warn:#F0C066;--warn-soft:#3D3018;--alert:#F29A88;--alert-soft:#46261F;--frost:#9CCBEA;--frost-soft:#1F3140;
+  --head:#16110D;--head-ink:#F2EADF;--head-soft:rgba(242,234,223,.12);
+  --tag:#F4F1E8;--tag-ink:#2E2A25;
+  --shadow:0 1px 0 rgba(0,0,0,.35);--f-display:"Kalam","Bricolage Grotesque",cursive;
+  --map-soil:#4A3A2C;--map-ground:#2A231C;--map-grid:#3A3027;
+  color-scheme:dark;
+}
+[data-look="soil"] h1,[data-look="soil"] h2,[data-look="soil"] h3{font-weight:700;letter-spacing:0;line-height:1.15}
+[data-look="soil"] h1{font-size:clamp(34px,7.5vw,48px)}
+[data-look="soil"] h2{font-size:27px}[data-look="soil"] h3{font-size:22px}
+[data-look="soil"] .brand b{font-family:var(--f-display);font-size:23px}
+[data-look="soil"] .top{border-bottom:1px solid #2B231C}
+[data-look="soil"] .nav{background:#1A140F;border-top:1px solid #2B231C}
+[data-look="soil"] .scrim{background:rgba(0,0,0,.6)}
+[data-look="soil"] input[type=checkbox]{accent-color:var(--leaf)}
+@media (min-width:760px){[data-look="soil"] .nav{background:none;border:0}}
+
+/* ---- motion ---- */
+/* tab changes: the page slides the way you moved; header and tab bar stay put */
+#main{view-transition-name:page}
+.top{view-transition-name:top}
+.nav{view-transition-name:navbar}
+::view-transition-group(*){animation-duration:.32s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+::view-transition-old(page){animation:.18s ease-in both page-out}
+::view-transition-new(page){animation:.32s cubic-bezier(.2,.8,.2,1) .04s both page-in}
+:root[data-dir="back"]::view-transition-old(page){animation-name:page-out-back}
+:root[data-dir="back"]::view-transition-new(page){animation-name:page-in-back}
+@keyframes page-out{to{opacity:0;transform:translateX(-28px)}}
+@keyframes page-in{from{opacity:0;transform:translateX(36px)}}
+@keyframes page-out-back{to{opacity:0;transform:translateX(28px)}}
+@keyframes page-in-back{from{opacity:0;transform:translateX(-36px)}}
+/* browsers without view transitions get a short fade-up */
+#main.enter{animation:.3s cubic-bezier(.2,.8,.2,1) both page-rise}
+@keyframes page-rise{from{opacity:0;transform:translateY(10px)}}
+/* sheets rise from the bottom on phones and settle in on wider screens */
+.sheet-wrap .scrim{animation:.22s ease both fade-in}
+.sheet-wrap .sheet{animation:.32s cubic-bezier(.2,.85,.25,1) both sheet-up}
+@media (min-width:760px){.sheet-wrap .sheet{animation-name:sheet-pop}}
+.sheet-wrap.closing{pointer-events:none}
+.sheet-wrap.closing .scrim{animation:.18s ease both fade-out}
+.sheet-wrap.closing .sheet{animation:.18s ease-in both sheet-down}
+@media (min-width:760px){.sheet-wrap.closing .sheet{animation-name:sheet-unpop}}
+@keyframes fade-in{from{opacity:0}}@keyframes fade-out{to{opacity:0}}
+@keyframes sheet-up{from{transform:translateY(100%)}}
+@keyframes sheet-down{to{transform:translateY(100%)}}
+@keyframes sheet-pop{from{opacity:0;transform:translateY(16px) scale(.97)}}
+@keyframes sheet-unpop{to{opacity:0;transform:translateY(10px) scale(.98)}}
+/* the toast slides up rather than appearing */
+.toast{animation:.26s cubic-bezier(.2,.8,.2,1) both toast-in}
+@keyframes toast-in{from{opacity:0;transform:translate(-50%,12px)}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none !important;transition:none !important}
+}
+@media print{#main,.top,.nav{view-transition-name:none}}
