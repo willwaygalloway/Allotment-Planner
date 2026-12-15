@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Publish the current checkout as a trial copy of the planner: a Cloudflare Worker that serves
+# the site's files, at https://allotment-planner-trial.<your workers.dev subdomain>, without touching
+# the live site on GitHub Pages.
+# Sync is switched off in the trial copy, so it can never write into the real plan.
+# Needs a Cloudflare API token (CLOUDFLARE_API_TOKEN) and CLOUDFLARE_ACCOUNT_ID.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+PROJECT="${PROJECT:-allotment-planner-trial}"
+OUT="$(mktemp -d)"
+trap 'rm -r -- "$OUT"' EXIT
+cp index.html app.js style.css favicon.svg "$OUT"/
+cp -r data fonts vendor "$OUT"/
+printf '/* Trial copy: sync is off so it never touches your real plan. */\nwindow.SYNC_URL = "";\n' > "$OUT/data/sync-config.js"
+export WRANGLER_SEND_METRICS=false
+export WRANGLER_HIDE_BANNER=true
+# the files go inside the Worker script itself (a separate asset upload doesn't get through this
+# environment's network proxy)
+node scripts/build_trial_worker.mjs "$OUT" "$OUT/worker.js"
+npx --yes wrangler@4 deploy "$OUT/worker.js" --name "$PROJECT" --compatibility-date 2026-12-01

@@ -61,7 +61,8 @@ function upgrade(d){
   d.plants.forEach(p => { const b = d.beds.find(x => x.id === p.bed); if(p.part === -1){ p.part = 0; p.span = b ? b.parts : 1; } if(!p.span) p.span = 1; });
   d.stock = d.stock || {cd60:2, hr20:2, pot7:12}; d.routine = d.routine || {off:{}, done:{}};
   d.wants = d.wants || [];
-  d.plants.forEach(p => { if(!d.wants.some(w => w.crop === p.crop) && CROP[p.crop]){ const c = CROP[p.crop]; d.wants.push({crop:p.crop, variety:p.variety || "", amt:p.amount ? Object.assign({}, p.amount) : {pw:0, por:Math.round(c.eat[0] * d.people / 2 / 10) * 10 || c.eat[0], use:c.keep && c.uses.length ? 1 : 0}}); } });
+  d.harvests = d.harvests || [];
+  d.plants.forEach(p => { if(!d.wants.some(w => w.crop === p.crop) && CROP[p.crop] && !CROP[p.crop].gm){ const c = CROP[p.crop]; d.wants.push({crop:p.crop, variety:p.variety || "", amt:p.amount ? Object.assign({}, p.amount) : {pw:0, por:Math.round(c.eat[0] * d.people / 2 / 10) * 10 || c.eat[0], use:c.keep && c.uses.length ? 1 : 0}}); } });
   d.v = 2; return d;
 }
 function load(){ try{ const d = JSON.parse(localStorage.getItem(KEY) || "null"); if(d && d.app === APP) return upgrade(d); }catch(e){} return null; }
@@ -84,7 +85,7 @@ function stagesOf(c){ return isTransplanted(c) ? STAGES : ["sow","harvest","clea
 /* the four dates: from what's been done, what you fixed, or the guide */
 function datesOf(p){
   const c = CROP[p.crop], ks = stagesOf(c), fixed = Object.assign({}, p.dates || {}, p.done || {});
-  const gaps = isTransplanted(c) ? [tpWeeks(c), c.th, c.hw] : [c.th, c.hw];
+  const th = isCut(c, amtOf(c.id)) ? Math.max(3, c.th - 2) : c.th, gaps = isTransplanted(c) ? [tpWeeks(c), th, c.hw] : [th, c.hw];
   let ai = ks.findIndex(k => fixed[k]); const out = {};
   if(ai < 0){ ai = 0; out.sow = sowBase(p); } else out[ks[ai]] = fixed[ks[ai]];
   for(let i = ai + 1; i < ks.length; i++) out[ks[i]] = fixed[ks[i]] || monday(addWeeks(out[ks[i-1]], gaps[i-1]));
@@ -100,6 +101,7 @@ function datesOf(p){
 }
 function checks(p){
   const c = CROP[p.crop], d = datesOf(p), out = [];
+  if(c.gm){ const cl = clashes(p); if(cl.length) out.push(["bad", "Overlaps " + cl.map(q => CROP[q.crop].name).join(", ")]); return out; }
   if(!p.existing && !(p.dates && p.dates.sow) && !c.huw.sow.includes(p.month) && !(c.rs && halfIn(c.rs.sow + "," + c.rs.maybe, p.month))) out.push(["warn", "Unusual month to sow " + c.name.toLowerCase()]);
   const hm = monthOf(d.harvest);
   if(!p.existing && !c.huw.har.includes(hm) && !(c.rs && halfIn(c.rs.har + "," + c.rs.store, hm))) out.push(["warn", "Picking starts in " + MON[hm - 1] + ", outside the usual harvest months"]);
@@ -127,17 +129,21 @@ function newPlant(cropId, month, yr){ const c = CROP[cropId]; const m = month ||
 /* ---------- how much to grow (from the 2026 "How much food" sheet) ---------- */
 /* kg a year = portion × meals a week × weeks you eat it ÷ 1000 × 1.2 buffer; space = kg ÷ yield per m² */
 const BUFFER = 1.2;
-function density(c){ const row = c.sp >= 25 ? c.sp : 30; return 1e4 / (c.sp * row); }
+/* cut-and-come-again leaves: about 100 plants a m², and the first cut comes a fortnight sooner */
+const amtOf = id => (wantOf(id) || {}).amt;
+const isCut = (c, a) => c.id in CUT_LEAF && (a && a.cut != null ? !!a.cut : CUT_LEAF[c.id]);
+function density(c, a){ if(isCut(c, a)) return 100; const row = c.sp >= 25 ? c.sp : 30; return 1e4 / (c.sp * row); }
+const multiOf = id => isCut(CROP[id], amtOf(id)) ? 4 : MULTI[id];
 const stdPortion = c => Math.max(5, Math.round(c.std * (P.people || 2) / 5) * 5);
 function defaultAmount(c){ return {pw:c.eat[1], por:stdPortion(c), use:c.keep && c.uses.length ? 1 : 0}; }
 function weeksOf(c, a){ if(a.use == null && a.weeks) return a.weeks; const u = a.use > 0 ? c.uses[a.use - 1] : null; return Math.min(52, c.fresh + (u ? Math.round(u[1] * 4.33) : 0)); }
 /* kg wanted, the space it needs, and how many sowings to spread it over */
 function amountPlan(c, a){
-  const weeks = weeksOf(c, a), kg = a.por * a.pw * weeks / 1000 * BUFFER, y = c.eat[3] || 2;
+  const weeks = weeksOf(c, a), kg = a.por * a.pw * weeks / 1000 * BUFFER, y = a.yield || c.eat[3] || 2;
   let sowings = 1;
   if(c.succ) sowings = clamp(Math.ceil(Math.min(weeks, c.fresh) / Math.max(1, c.hw)), 1, c.sowings || 3);
   const area = kg / y, each = area / sowings;
-  return {weeks, kg, area, each, sowings, plants:Math.max(1, Math.round(each * density(c)))};
+  return {weeks, kg, area, each, sowings, plants:Math.max(1, Math.round(each * density(c, a)))};
 }
 const STYLE_TEXT = {pick:"Picked little and often over several weeks", bulk:"Harvested in one go, then stored", ground:"Stays in the ground: lift it as you need it"};
 
@@ -186,8 +192,50 @@ function amountControls(c, a){
   const useOpts = [[0, "Eat it fresh <small>" + c.fresh + " wks</small>"]].concat(c.uses.map((u, i) => [i + 1, esc(u[0]) + " <small>+" + u[1] + " months</small>"]));
   return '<div class="amount"><div class="por"><label class="small muted" for="por-' + c.id + '">One portion</label><span><input type="number" min="5" step="10" id="por-' + c.id + '" data-por="' + c.id + '" value="' + a.por + '"> g</span><span class="small">' + (a.por === stdPortion(c) ? "standard portion: " + c.std + " g a person" : '<button class="linkish" data-act="por-std" data-crop="' + c.id + '">Use the standard ' + stdPortion(c) + " g</button>") + (c.portion ? '<span class="muted"> · for two, roughly ' + esc(c.portion.replace(/^about /, "")) + "</span>" : "") + "</span></div>" +
     '<div><span class="small muted">Meals a week</span><div class="chips">' + [0, 0.5, 1, 2, 3].map(v => chip("pw", v, v === 0 ? "None" : v === 0.5 ? "½" : String(v))).join("") + '</div></div>' +
+    (a.pw && c.id in CUT_LEAF ? '<div><span class="small muted">How you’ll grow it</span><div class="chips">' + [[0, "Whole plants <small>" + c.sp + " cm apart</small>"], [1, "Cut-and-come-again <small>about 100 a m²</small>"]].map(x => '<button class="chip" data-act="amt" data-crop="' + c.id + '" data-k="cut" data-v="' + x[0] + '" aria-pressed="' + (isCut(c, a) === !!x[0]) + '">' + x[1] + "</button>").join("") + "</div></div>" : "") +
     (a.pw ? '<div><span class="small muted">How you’ll use it</span><div class="chips">' + useOpts.map(u => chip("use", u[0], u[1])).join("") + "</div></div>" : "") + "</div>";
 }
+/* ---------- harvest log: what you actually picked, and what that says about your yields ---------- */
+const kgTxt = g => g >= 1000 ? r1(g / 1000) + " kg" : Math.round(g) + " g";
+const logsOf = (id, yr) => (P.harvests || []).filter(h => h.crop === id && (yr == null || h.date.slice(0, 4) === String(yr)));
+/* finished plantings and the harvests that belong to them (linked, or picked while it was cropping) */
+function myYield(id){
+  const hs = logsOf(id), done = P.plants.filter(p => p.crop === id && bedById(p.bed) && (datesOf(p).clear <= today || (p.done || {}).clear));
+  let g = 0, area = 0;
+  done.forEach(p => { const d = datesOf(p); const mine = hs.filter(h => h.plant === p.id || (!h.plant && h.date >= addWeeks(d.harvest, -2) && h.date <= addWeeks(d.clear, 2))); const got = mine.reduce((a, h) => a + h.g, 0); if(got){ g += got; area += areaOf(p); } });
+  return g >= 300 && area > 0 ? {kgm2:r1(g / 1000 / area), g, area} : null;
+}
+function harvestLine(c, w){
+  const yr = P.year, got = logsOf(c.id, yr).reduce((a, h) => a + h.g, 0), r = amountPlan(c, w.amt), my = myYield(c.id);
+  if(!got && !my && !w.amt.yield) return '<p class="small cc-log"><button class="linkish" data-act="log" data-crop="' + c.id + '">Log a harvest</button></p>';
+  return '<p class="small cc-log">' + (got ? "Picked so far in " + yr + ": <b>" + kgTxt(got) + "</b>" + (w.amt.pw ? " of about " + r1(r.kg) + " kg planned" : "") + ". " : "") + '<button class="linkish" data-act="log" data-crop="' + c.id + '">Log a harvest</button>' +
+    (w.amt.yield ? '<br>Planning with your own yield, ' + w.amt.yield + " kg a m² (the guide says " + c.eat[3] + '). <button class="linkish" data-act="yield-guide" data-crop="' + c.id + '">Use the guide’s</button>' : my && Math.abs(my.kgm2 - c.eat[3]) / c.eat[3] > 0.15 ? '<br>Your ' + esc(c.name.toLowerCase()) + " gave " + my.kgm2 + " kg a m² (" + kgTxt(my.g) + " from " + r1(my.area) + " m²); the guide says " + c.eat[3] + '. <button class="linkish" data-act="yield-mine" data-crop="' + c.id + '" data-y="' + my.kgm2 + '">Plan with mine</button>' : "") + "</p>";
+}
+function logSheet(cropId, plantId){
+  const ids = Array.from(new Set((P.wants || []).map(w => w.crop).concat(P.plants.map(p => p.crop)))).filter(id => CROP[id] && !CROP[id].gm).sort((a, b) => CROP[a].name.localeCompare(CROP[b].name));
+  ED = {type:"log", crop:cropId || ids[0] || "", plant:plantId || "", unit:"g"};
+  sheet("Log a harvest",
+    '<p class="small muted" style="margin-bottom:12px">Weigh what you pick, even roughly. Over a season the planner learns how much your plot really gives, and plans next year with your own figures.</p>' +
+    '<div class="field"><label for="lg-crop">Crop</label><select id="lg-crop">' + ids.map(id => '<option value="' + id + '"' + (id === ED.crop ? " selected" : "") + ">" + esc(CROP[id].name) + "</option>").join("") + "</select></div>" +
+    '<div class="grid2"><div class="field"><label for="lg-amt">How much</label><div class="row" style="gap:6px;flex-wrap:nowrap"><input type="number" id="lg-amt" min="0" step="any" inputmode="decimal" style="flex:1;min-width:0"><div class="seg" id="lg-unit"><button data-act="lg-unit" data-u="g" aria-pressed="true">g</button><button data-act="lg-unit" data-u="kg" aria-pressed="false">kg</button></div></div></div><div class="field"><label for="lg-date">Picked on</label><input type="date" id="lg-date" value="' + today + '"></div></div>' +
+    '<div class="field"><label for="lg-plant">From</label><select id="lg-plant"></select></div><div id="lg-recent"></div>',
+    '<span style="flex:1"></span><button class="btn" data-act="lg-save" data-more="1">Save, log another</button><button class="btn primary" data-act="lg-save">Save</button>');
+  logPlants();
+}
+function logPlants(){
+  const id = $("#lg-crop").value, ps = P.plants.filter(p => p.crop === id && bedById(p.bed)).sort((a, b) => datesOf(a).harvest < datesOf(b).harvest ? -1 : 1);
+  const now = ps.find(p => { const d = datesOf(p); return d.harvest <= addWeeks(today, 2) && today <= addWeeks(d.clear, 2); });
+  $("#lg-plant").innerHTML = '<option value="">Not sure which</option>' + ps.map(p => '<option value="' + p.id + '"' + ((ED.plant ? ED.plant === p.id : now === p) ? " selected" : "") + ">" + esc(whereText(p)) + " · sown " + fmt(datesOf(p).sow) + "</option>").join("");
+  const hs = logsOf(id).slice().sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 6), tot = logsOf(id, P.year).reduce((a, h) => a + h.g, 0);
+  $("#lg-recent").innerHTML = hs.length ? '<p class="label" style="margin:12px 0 6px">Logged ' + (tot ? "this year: " + kgTxt(tot) : "") + '</p><ul class="log-list">' + hs.map(h => "<li><span>" + fmt(h.date) + " " + h.date.slice(0, 4) + "</span><b>" + kgTxt(h.g) + '</b><button class="btn small ghost danger" data-act="lg-del" data-id="' + h.id + '" aria-label="Delete this entry">×</button></li>').join("") + "</ul>" : "";
+}
+function logSave(more){
+  const id = $("#lg-crop").value, v = +$("#lg-amt").value; if(!id || !(v > 0)){ $("#lg-amt").focus(); toast("Type how much you picked"); return; }
+  const g = Math.round(ED.unit === "kg" ? v * 1000 : v), date = $("#lg-date").value || today;
+  change(() => { P.harvests = P.harvests || []; P.harvests.push({id:uid("h"), crop:id, date, g, plant:$("#lg-plant").value || ""}); }, "Logged " + kgTxt(g) + " of " + CROP[id].name.toLowerCase());
+  if(more){ $("#lg-amt").value = ""; $("#lg-amt").focus(); logPlants(); } else closeSheet();
+}
+
 /* ---------- seeds: how many to sow, and what you've got ---------- */
 /* direct sowings are thinned, so sow about twice what you need; in modules allow a third extra for failures; sets, cloves and tubers almost all grow */
 const seedWord = c => /^potato/.test(c.id) ? ["seed potato", "seed potatoes"] : c.id === "garlic" ? ["clove", "cloves"] : c.id === "oca" ? ["tuber", "tubers"] : c.how === "sets" ? ["set", "sets"] : ["seed", "seeds"];
@@ -256,9 +304,9 @@ function cropCard(w){
   return '<div class="card crop-card" style="--fam:var(--fam-' + c.fam + ')" id="cc-' + c.id + '"><div class="cc-head"><h3><span class="dot fam-' + c.fam + '"></span>' + esc(c.name) + "</h3>" + varietySelect("cv-" + c.id, c.id, w.variety) + '<button class="btn small ghost danger" data-act="want-del" data-crop="' + c.id + '" aria-label="Stop growing ' + esc(c.name) + '">×</button></div>' +
     '<input type="text" id="cv-other-' + c.id + '" data-cvother="' + c.id + '" placeholder="Type the variety" hidden>' +
     amountControls(c, a) +
-    '<p class="cc-sum">' + (a.pw ? "Grow about <b>" + r1(r.kg) + " kg</b> for " + r.weeks + " weeks of meals: about " + r1(r.area) + " m², " + plural(r.plants, "plant") + (r.sowings > 1 ? " per sowing, sown " + r.sowings + " times " + c.succ + " weeks apart" : "") + "." : "Not planned: only the sowings you added yourself.") + '</p><p class="small muted">' + esc(STYLE_TEXT[c.style]) + (c.sun === "full" ? " · needs full sun" : c.sun === "shade" ? " · copes with some shade" : "") + "</p>" + seedLine(c, w, r) + (a.pw ? successionNote(c, r) : "") +
+    '<p class="cc-sum">' + (a.pw ? "Grow about <b>" + r1(r.kg) + " kg</b> for " + r.weeks + " weeks of meals: about " + r1(r.area) + " m², " + plural(r.plants, "plant") + (r.sowings > 1 ? " per sowing, sown " + r.sowings + " times " + c.succ + " weeks apart" : "") + "." : "Not planned: only the sowings you added yourself.") + '</p><p class="small muted">' + esc(STYLE_TEXT[c.style]) + (c.sun === "full" ? " · needs full sun" : c.sun === "shade" ? " · copes with some shade" : "") + "</p>" + (a.pw && isCut(c, a) ? '<p class="small muted" style="margin-top:6px">Sow thickly in rows, or 4 seeds to a module. Cut leaves 3–5 cm above the base every 2–3 weeks and they grow back.</p>' : "") + seedLine(c, w, r) + (a.pw ? successionNote(c, r) : "") +
     '<p class="small cc-where">' + (ps.length ? (beds.length ? "In " + esc(beds.join(", ")) + " · " + r1(got) + " m²" : "Not in a bed yet") + (a.pw && got < r.area * 0.8 && ps.length ? ' · <span class="bad">' + r1(r.area - got) + " m² short</span>" : "") : "Not in your beds yet") + "</p>" +
-    iss.slice(0, 4).map(x => '<p class="note small ' + (x[0] === "bad" ? "warn" : "") + '" style="margin-top:6px">' + esc(x[1]) + "</p>").join("") +
+    harvestLine(c, w) + iss.slice(0, 4).map(x => '<p class="note small ' + (x[0] === "bad" ? "warn" : "") + '" style="margin-top:6px">' + esc(x[1]) + "</p>").join("") +
     (ps.length ? '<details class="cc-sow"><summary class="small">' + plural(ps.length, "sowing") + ": dates and beds</summary><ul class=\"plist compact\">" + ps.map((p, i) => { const d = datesOf(p); return '<li><button class="pcard" data-act="edit" data-id="' + p.id + '"><b>' + (bedById(p.bed) ? esc(whereText(p)) : "No space yet") + "</b>" + (p.pin || !p.m ? '<span class="flag">You placed it</span>' : "") + '<span class="when">Sow ' + fmt(d.sow) + (d.plant ? " · plant " + fmt(d.plant) : "") + " · " + (c.style === "bulk" ? "harvest " : "pick ") + fmtY(d.harvest) + " · clear " + fmtY(d.clear) + "</span></button></li>"; }).join("") + "</ul>" + (c.succ ? '<button class="btn small" data-act="again" data-id="' + ps[ps.length - 1].id + '">Add another sowing</button>' : "") + "</details>" : "") + "</div>";
 }
 function viewCrops(){
@@ -344,6 +392,10 @@ const totalArea = () => P.beds.reduce((a, b) => a + b.len * b.wid, 0);
 /* ---------- jobs ---------- */
 function jobsOf(p){
   const c = CROP[p.crop], d = datesOf(p), placed = !!bedById(p.bed), where = placed ? whereText(p) : "no space chosen yet", v = p.variety ? " (" + p.variety + ")" : "", inW = placed ? " in " + where : "";
+  if(c.gm){ const nx = P.plants.filter(q => q.bed === p.bed && q.id !== p.id && parts(q).some(x => parts(p).includes(x)) && span(q)[0] >= d.clear).sort((a, z) => span(a)[0] < span(z)[0] ? -1 : 1)[0];
+    return [{key:"sow", date:d.sow, kind:"sow", text:"Sow " + c.name.toLowerCase().replace(/ \(green manure\)/, "") + " as a green manure" + inW, meta:"scatter thickly and rake in lightly"},
+      {key:"harvest", date:d.harvest, kind:"clear", text:"Cut down the " + c.name.toLowerCase().replace(/ \(green manure\)/, ""), meta:where + " · cut at soil level before it seeds; leave the tops as a mulch or compost them, no need to dig in"},
+      {key:"clear", date:d.clear, kind:"clear", text:where + " ready to plant", meta:nx ? CROP[nx.crop].name + " goes in next" : "plant straight into the mulch, or add compost first"}].map(j => Object.assign(j, {p, week:monday(j.date), done:!!(p.done || {})[j.key]})); }
   const under = c.huw.cov.includes(monthOf(d.sow)) || c.cover || c.tender;
   const sowWord = {module:"Sow " + c.name + v + " in modules", pot:"Sow " + c.name + v + " in pots", direct:"Sow " + c.name + v + inW, sets:(isTransplanted(c) ? "Start " + c.name + v + " in modules" : "Plant " + c.name + v + inW)}[c.how];
   const nextSow = c.succ ? P.plants.filter(q => q.crop === p.crop && q.id !== p.id && datesOf(q).sow > d.sow).map(q => datesOf(q).sow).sort()[0] : null;
@@ -420,6 +472,7 @@ function gapIdeas(g, n){
   const before = P.plants.filter(p => p.bed === g.bed && parts(p).includes(g.part) && span(p)[1] <= g.from).sort((a, z) => span(z)[1] < span(a)[1] ? -1 : 1)[0];
   const likes = before ? CROP[before.crop].follows : [], b = bedById(g.bed), out = [];
   for(const c of CROPS){
+    if(c.gm) continue;
     if(c.sun === "full" && (b.sun || "full") !== "full") continue;
     const tries = [];
     if(isTransplanted(c)) tries.push({crop:c.id, bed:g.bed, part:g.part, span:1, dates:{plant:g.from}});
@@ -432,10 +485,26 @@ function gapIdeas(g, n){
   }
   return out.sort((a, z) => z.score - a.score).slice(0, n || 3);
 }
+/* a green manure to cover the soil for (most of) the gap; not mustard before brassicas */
+function gmIdea(g){
+  const nextP = P.plants.filter(p => p.bed === g.bed && parts(p).includes(g.part) && span(p)[0] >= g.to).sort((a, z) => span(a)[0] < span(z)[0] ? -1 : 1)[0], nextC = nextP && CROP[nextP.crop];
+  const hungry = nextC && ["brassicas", "cucurbits", "solanaceae"].includes(nextC.fam) || (nextC && nextC.id === "sweetcorn"), f0 = parse(g.from); let best = null;
+  CROPS.filter(c => c.gm).forEach(c => { if(c.id === "gm-mustard" && nextC && nextC.fam === "brassicas") return;
+    for(let k = 0; k < 3; k++){ const i = f0.getMonth() * 2 + (f0.getDate() > 15 ? 1 : 0) + k, m = Math.floor(i / 2) % 12 + 1, yr = f0.getFullYear() + Math.floor(i / 24) - P.year;
+      const t = Object.assign(newPlant(c.id, m, yr), {bed:g.bed, part:g.part, span:1, half:i % 2 ? "b" : "a", dates:{}}); const d = gmFix(c, t);
+      if(d.sow < thisWeek || d.sow < g.from || !sowOK(c, m) || d.clear > g.to || daysBetween(g.from, d.sow) > 21) continue;
+      if(c.tender && d.sow < P.lf) continue;
+      const score = daysBetween(d.sow, d.clear) + (c.fam === "legumes" ? (hungry ? 40 : 10) : 0) - daysBetween(g.from, d.sow);
+      if(!best || score > best.score) best = {c, d, t, score, nextC}; break; } });
+  return best;
+}
+/* winter green manures stand until the start of March, whenever they were sown */
+function gmFix(c, t){ if(!c.winter) return datesOf(t); const d0 = datesOf(t); t.dates = {sow:d0.sow, harvest:(parse(d0.sow).getFullYear() + 1) + "-03-01"}; return datesOf(t); }
+function gmIdeaFor(g, c){ const f0 = parse(g.from); for(let k = 0; k < 3; k++){ const i = f0.getMonth() * 2 + (f0.getDate() > 15 ? 1 : 0) + k, m = Math.floor(i / 2) % 12 + 1, yr = f0.getFullYear() + Math.floor(i / 24) - P.year; const t = Object.assign(newPlant(c.id, m, yr), {bed:g.bed, part:g.part, span:1, half:i % 2 ? "b" : "a", dates:{}}); const d = gmFix(c, t); if(d.sow < thisWeek || d.sow < g.from || !sowOK(c, m) || d.clear > g.to) continue; if(c.tender && d.sow < P.lf) continue; return {c, d, t}; } return null; }
 function seasonGaps(){
   const s0 = maxD(thisWeek, P.year + "-03-01"), lastIn = P.year + "-10-15", out = [];
   P.beds.filter(b => prepOf(b) >= 3 && !needsWhat(b)).forEach(b => { for(let i = 0; i < b.parts; i++){
-    freeRuns(b, i, s0, (P.year + 1) + "-03-01").forEach(r => { const from = monday(r[0]); if(from > lastIn || daysBetween(from, minD(r[1], P.year + "-11-01")) < 42) return; out.push({bed:b.id, part:i, from, to:r[1]}); }); } });
+    freeRuns(b, i, s0, (P.year + 1) + "-04-01").forEach(r => { const from = monday(r[0]); if(from > lastIn || daysBetween(from, minD(r[1], P.year + "-11-01")) < 42) return; out.push({bed:b.id, part:i, from, to:r[1]}); }); } });
   return out.sort((a, z) => a.from < z.from ? -1 : 1);
 }
 const minD = (a, b) => a < b ? a : b;
@@ -447,13 +516,14 @@ function useShare(){
 const lc = t => t.split(" ").map(w => /^[A-Z][a-z]/.test(w) && !/^(French|Brussels|Little|Real)$/.test(w) ? w.toLowerCase() : w).join(" ");
 function gapCard(){
   if(!P.beds.length) return "";
-  const gaps = seasonGaps().filter(g => gapIdeas(g, 1).length || daysBetween(g.from, g.to) >= 70), share = useShare(), shown = gaps.slice(0, 6);
+  const gaps = seasonGaps().filter(g => gapIdeas(g, 1).length || gmIdea(g) || daysBetween(g.from, g.to) >= 70), share = useShare(), shown = gaps.slice(0, 6);
   const label = g => { const b = bedById(g.bed); return b.name + (b.parts > 1 ? ", part " + LETTER[g.part] : ""); };
   return '<div class="card gaps"><div class="card-h"><h3>Gaps to fill</h3><span class="small muted">beds in use ' + Math.round(share * 100) + '% of Mar–Oct</span></div>' +
     (shown.length ? '<p class="small muted" style="margin-bottom:8px">Space that sits empty for 6 weeks or more. Starting the next crop in modules means it goes in the week the last one comes out.</p><ul class="gap-list">' + shown.map(g => { const ideas = gapIdeas(g, 1), x = ideas[0], weeks = Math.round(daysBetween(g.from, minD(g.to, (P.year + 1) + "-03-01")) / 7);
       return '<li><div><b>' + esc(label(g)) + '</b> <span class="small muted">free ' + fmtY(g.from) + " to " + (g.to >= (P.year + 1) + "-03-01" ? "next spring" : fmtY(g.to)) + " · " + weeks + " weeks</span>" +
-        (x ? '<p class="small">' + (x.d.plant ? "Start <b>" + esc(lc(x.c.name)) + "</b> in modules on " + fmt(x.d.sow) + ", plant out " + fmt(x.d.plant) : "Sow <b>" + esc(lc(x.c.name)) + "</b> " + fmt(x.d.sow)) + (x.before ? ", straight after the " + esc(CROP[x.before.crop].name.toLowerCase()) : "") + "; picking from " + fmt(x.d.harvest) + "." + (x.wanted ? "" : ' <span class="muted">Not on your list yet.</span>') + "</p>" : '<p class="small muted">Nothing fits neatly: a green manure keeps the soil covered.</p>') +
-        '</div><div class="row">' + (x ? '<button class="btn small primary" data-act="gap-add" data-bed="' + g.bed + '" data-part="' + g.part + '" data-crop="' + x.c.id + '" data-plant="' + (x.t.dates.plant || "") + '" data-month="' + x.t.month + '" data-half="' + (x.t.half || "a") + '" data-yr="' + (x.t.yr || 0) + '">Add ' + esc(lc(x.c.name)) + "</button>" : "") + '<button class="btn small" data-act="gap-more" data-bed="' + g.bed + '" data-part="' + g.part + '" data-from="' + g.from + '" data-to="' + g.to + '">Other ideas</button></div></li>'; }).join("") + "</ul>" + (gaps.length > shown.length ? '<p class="small muted">' + plural(gaps.length - shown.length, "more gap") + " later in the year.</p>" : "")
+        (() => { const gm = gmIdea(g); g.gm = gm; return ""; })() +
+        (x ? '<p class="small">' + (x.d.plant ? "Start <b>" + esc(lc(x.c.name)) + "</b> in modules on " + fmt(x.d.sow) + ", plant out " + fmt(x.d.plant) : "Sow <b>" + esc(lc(x.c.name)) + "</b> " + fmt(x.d.sow)) + (x.before ? ", straight after the " + esc(CROP[x.before.crop].name.toLowerCase()) : "") + "; picking from " + fmt(x.d.harvest) + "." + (x.wanted ? "" : ' <span class="muted">Not on your list yet.</span>') + "</p>" : "") + (g.gm ? '<p class="small' + (x ? " muted" : "") + '">' + (x ? "Or cover the soil with a green manure: " : "Too short for a crop, but a green manure keeps the soil covered: ") + "<b>" + esc(lc(g.gm.c.name.replace(/ \(green manure\)/, ""))) + "</b>, sow " + fmt(g.gm.d.sow) + ", cut " + fmt(g.gm.d.harvest) + (g.gm.c.fam === "legumes" && g.gm.nextC ? ", adds nitrogen for the " + esc(lc(g.gm.nextC.name)) : "") + ".</p>" : (x ? "" : '<p class="small muted">Nothing fits neatly. Mulch it with compost to keep the soil covered.</p>')) +
+        '</div><div class="row">' + (x ? '<button class="btn small primary" data-act="gap-add" data-bed="' + g.bed + '" data-part="' + g.part + '" data-crop="' + x.c.id + '" data-plant="' + (x.t.dates.plant || "") + '" data-month="' + x.t.month + '" data-half="' + (x.t.half || "a") + '" data-yr="' + (x.t.yr || 0) + '">Add ' + esc(lc(x.c.name)) + "</button>" : "") + (g.gm ? '<button class="btn small' + (x ? "" : " primary") + '" data-act="gap-add" data-bed="' + g.bed + '" data-part="' + g.part + '" data-crop="' + g.gm.c.id + '" data-plant="" data-sow="' + (g.gm.t.dates.sow || "") + '" data-cut="' + (g.gm.t.dates.harvest || "") + '" data-month="' + g.gm.t.month + '" data-half="' + g.gm.t.half + '" data-yr="' + g.gm.t.yr + '">Sow ' + esc(lc(g.gm.c.name.replace(/ \(green manure\)/, ""))) + "</button>" : "") + '<button class="btn small" data-act="gap-more" data-bed="' + g.bed + '" data-part="' + g.part + '" data-from="' + g.from + '" data-to="' + g.to + '">Other ideas</button></div></li>'; }).join("") + "</ul>" + (gaps.length > shown.length ? '<p class="small muted">' + plural(gaps.length - shown.length, "more gap") + " later in the year.</p>" : "")
     : '<p class="small">No long gaps: your beds are busy all season.</p>') + "</div>";
 }
 
@@ -469,7 +539,7 @@ function existingSheet(b, p){
   const where = '<option value="0:' + b.parts + '"' + ((p.span || 1) === b.parts ? " selected" : "") + ">Whole bed</option>" + (b.parts > 1 ? Array.from({length:b.parts}, (_, i) => '<option value="' + i + ':1"' + (p.part === i && (p.span || 1) === 1 && b.parts > 1 ? " selected" : "") + ">Part " + LETTER[i] + "</option>").join("") : "") + (p.span > 1 && p.span < b.parts ? '<option value="' + p.part + ":" + p.span + '" selected>' + esc(whereText(p)) + "</option>" : "");
   sheet("What’s growing in " + b.name + "?",
     '<p class="small muted" style="margin-bottom:12px">Add each crop that’s in the ground now. The planner keeps that space for it and plans the next crop to follow on.</p>' +
-    '<div class="field"><label for="ex-crop">Crop</label><select id="ex-crop"><option value="">Choose a crop…</option>' + LEVELS.map(L => '<optgroup label="' + esc(L[1]) + '">' + crops.filter(x => x.level === L[0]).map(x => '<option value="' + x.id + '"' + (p.crop === x.id ? " selected" : "") + ">" + esc(x.name) + "</option>").join("") + "</optgroup>").join("") + "</select></div>" +
+    '<div class="field"><label for="ex-crop">Crop</label><select id="ex-crop"><option value="">Choose a crop…</option>' + LEVELS.map(L => '<optgroup label="' + esc(L[1]) + '">' + crops.filter(x => x.level === L[0]).map(x => '<option value="' + x.id + '"' + (p.crop === x.id ? " selected" : "") + ">" + esc(x.name) + "</option>").join("") + "</optgroup>").join("") + '<optgroup label="Green manures">' + crops.filter(x => x.gm).map(x => '<option value="' + x.id + '"' + (p.crop === x.id ? " selected" : "") + ">" + esc(x.name) + "</option>").join("") + "</optgroup></select></div>" +
     '<div class="field"><label for="ex-var">Variety <span class="muted small">if you know it</span></label><input type="text" id="ex-var" list="ex-vlist" value="' + esc(p.variety || "") + '" autocomplete="off"><datalist id="ex-vlist">' + (c ? varietiesOf(c.id).map(v => '<option value="' + esc(v.name) + '">').join("") : "") + "</datalist></div>" +
     '<div class="grid2"><div class="field"><label for="ex-where">Where in the bed</label><select id="ex-where">' + where + '</select></div><div class="field"><label for="ex-count">How many plants</label><input type="number" id="ex-count" min="1" value="' + (p.count || "") + '" placeholder="not sure"></div></div>' +
     '<div class="grid2"><div class="field"><label for="ex-planted">Planted or sown on</label><input type="date" id="ex-planted" value="' + esc(planted) + '"></div><div class="field"><label for="ex-har">First harvest <span class="muted small">expected</span></label><input type="date" id="ex-har" value="' + esc((p.dates || {}).harvest || "") + '"></div></div>' +
@@ -509,7 +579,7 @@ function saveExisting(another){
   change(() => {
     const i = P.plants.findIndex(x => x.id === p.id); if(i >= 0) P.plants[i] = p; else P.plants.push(p);
     b.prep = 6;
-    if(!wantOf(p.crop)){ const w = ensureWant(p.crop, p.variety); w.amt.pw = 0; }
+    if(!wantOf(p.crop) && !CROP[p.crop].gm){ const w = ensureWant(p.crop, p.variety); w.amt.pw = 0; }
     const moved = P.plants.filter(q => q.id !== p.id && q.bed === b.id && !q.existing && !started(q) && clashes(q).length);
     moved.forEach(q => { q.bed = ""; if(q.m && !q.pin){ placeAll(q, q.area || 0); q.m = true; } });
   }, CROP[p.crop].name + (isNew ? " added to " : " saved in ") + b.name);
@@ -529,9 +599,9 @@ const BIG = ["bean-broad","bean-bush","bean-climbing","bean-runner","courgettes"
 const POTS = ["tomatoes","peppers","aubergine"];
 const defaultTray = c => POTS.includes(c.id) ? "pot7" : BIG.includes(c.id) ? "hr20" : "cd60";
 const SPARE = 1.2;
-function plantsOf(p){ const c = CROP[p.crop]; if(p.count) return p.count; if(p.amount) return amountPlan(c, p.amount).plants; const b = bedById(p.bed); const a = p.area || (b ? partArea(b) * parts(p).length : 1); return Math.max(1, Math.round(a * density(c))); }
+function plantsOf(p){ const c = CROP[p.crop]; if(p.count) return p.count; if(p.amount) return amountPlan(c, p.amount).plants; const b = bedById(p.bed); const a = p.area || (b ? partArea(b) * parts(p).length : 1); return Math.max(1, Math.round(a * density(c, amtOf(c.id)))); }
 /* the planting's trays: what it's started in and how many cells, from the log or a sensible default */
-function startOf(p){ const c = CROP[p.crop]; if(!isTransplanted(c) || p.existing) return null; if(p.start && p.start.type) return p.start; const t = defaultTray(c); return {type:t, cells:Math.max(1, Math.ceil(plantsOf(p) * SPARE / (t === "pot7" ? 1 : MULTI[c.id] || 1))), auto:true}; }
+function startOf(p){ const c = CROP[p.crop]; if(!isTransplanted(c) || p.existing) return null; if(p.start && p.start.type) return p.start; const t = defaultTray(c); return {type:t, cells:Math.max(1, Math.ceil(plantsOf(p) * SPARE / (t === "pot7" ? 1 : multiOf(c.id) || 1))), auto:true}; }
 function trayWindow(p){ const d = datesOf(p); return d.plant ? [monday(d.sow), monday(d.plant)] : null; }
 const capOf = t => (P.stock && P.stock[t] || 0) * TRAYS[t].per;
 /* cells in use each week: {week: {cd60:n, hr20:n, pot7:n, list:[...]}} */
@@ -556,7 +626,7 @@ function viewTrays(){
     '<div class="tray-sum">' + TRAY_KEYS.map(t => { const pk = peak(t), cap = capOf(t), u = nowU[t]; return '<div class="card tcard"><small>' + esc(TRAYS[t].short) + '</small><b>' + u + " <span class=\"muted\">/ " + cap + '</span></b><small class="muted">in use this week</small><div class="meter"><i style="width:' + Math.min(100, cap ? u / cap * 100 : 0) + '%"></i></div><small class="' + (pk.u > cap ? "bad" : "muted") + '">' + (pk.u ? "Busiest: " + pk.u + " in week of " + fmt(pk.k) : "Not used yet") + "</small></div>"; }).join("") + "</div>" +
     (buy.length ? '<p class="note warn" style="margin:12px 0">' + buy.map(b => "You’re short of " + TRAYS[b.t].short + " in the week of " + fmt(b.pk.k) + " (" + b.pk.u + " needed, " + capOf(b.t) + " available). That’s " + plural(b.n, TRAYS[b.t].unit) + " more, or move a sowing a week or two.").join(" ") + "</p>" : '<p class="note" style="margin:12px 0">Everything fits in the trays you have.</p>') +
     '<div class="card cal-card"><h3 style="margin-bottom:8px">Cells in use, week by week</h3><div class="cal-wrap"><table class="year trays"><thead><tr><th></th>' + weeks.map(k => "<th>" + (parse(k).getDate() <= 7 ? MON[parse(k).getMonth()] : "") + "</th>").join("") + "</tr></thead><tbody>" + TRAY_KEYS.map(t => "<tr><th>" + esc(TRAYS[t].short) + ' <small class="muted">' + capOf(t) + "</small></th>" + weeks.map(k => cell(t, k)).join("") + "</tr>").join("") + '</tbody></table></div><div class="legend"><span><i class="lg tk-ok"></i>room to spare</span><span><i class="lg tk-high"></i>nearly full</span><span><i class="lg tk-over"></i>more than you have</span></div></div>' +
-    '<div class="card"><h3>Sowings in trays</h3><ul class="plist compact" style="margin-top:8px">' + P.plants.filter(p => startOf(p) && trayWindow(p)).sort((a, b) => datesOf(a).sow < datesOf(b).sow ? -1 : 1).map(p => { const s = startOf(p), w = trayWindow(p), cr = trayCrunch(p); return '<li><button class="pcard" data-act="edit" data-id="' + p.id + '"><b>' + esc(CROP[p.crop].name) + (p.variety ? " · " + esc(p.variety) : "") + "</b>" + (cr ? '<span class="flag bad">Trays full</span>' : "") + '<span class="small muted" style="display:block">' + s.cells + " " + esc(TRAYS[s.type].short) + (MULTI[p.crop] && s.type !== "pot7" ? " (" + MULTI[p.crop] + " seeds a cell)" : "") + (s.auto ? " · suggested" : "") + '</span><span class="when">In trays ' + fmt(w[0]) + " to " + fmt(w[1]) + "</span></button></li>"; }).join("") + "</ul></div>";
+    '<div class="card"><h3>Sowings in trays</h3><ul class="plist compact" style="margin-top:8px">' + P.plants.filter(p => startOf(p) && trayWindow(p)).sort((a, b) => datesOf(a).sow < datesOf(b).sow ? -1 : 1).map(p => { const s = startOf(p), w = trayWindow(p), cr = trayCrunch(p); return '<li><button class="pcard" data-act="edit" data-id="' + p.id + '"><b>' + esc(CROP[p.crop].name) + (p.variety ? " · " + esc(p.variety) : "") + "</b>" + (cr ? '<span class="flag bad">Trays full</span>' : "") + '<span class="small muted" style="display:block">' + s.cells + " " + esc(TRAYS[s.type].short) + (multiOf(p.crop) && s.type !== "pot7" ? " (" + multiOf(p.crop) + " seeds a cell)" : "") + (s.auto ? " · suggested" : "") + '</span><span class="when">In trays ' + fmt(w[0]) + " to " + fmt(w[1]) + "</span></button></li>"; }).join("") + "</ul></div>";
 }
 const indoorsHTML = () => '<div class="chips">' + [["0", "Not really", "the planner waits for outdoor sowing times"], ["1", "Yes: a greenhouse, cold frame or bright windowsill", "hardy crops can start a few weeks earlier under cover"]].map(x => '<button class="chip stage-chip" data-act="indoors" data-v="' + x[0] + '" aria-pressed="' + (!!P.indoors === (x[0] === "1")) + '"><span><b>' + x[1] + '</b><small style="display:block;font-weight:400">' + x[2] + "</small></span></button>").join("") + "</div>";
 function stockSheet(){ ED = {type:"stock"}; sheet("My seed trays & pots", '<p style="margin-bottom:12px">How many of each do you have? The planner counts cells week by week, so you can reuse trays instead of buying one for every crop.</p>' + stockHTML(), '<span style="flex:1"></span><button class="btn primary" data-act="close">Done</button>'); }
@@ -609,7 +679,7 @@ function routineDue(w){
 /* picking and lifting, worked out from what's in the ground: one line per crop */
 function harvestDue(w){
   const R = R0(), by = {};
-  P.plants.forEach(p => { const c = CROP[p.crop]; if(c.style === "bulk") return; const d = datesOf(p); if(!(monday(d.harvest) < w && w < monday(d.clear)) || (p.done || {}).clear) return; (by[p.crop] = by[p.crop] || []).push(p); });
+  P.plants.forEach(p => { const c = CROP[p.crop]; if(c.style === "bulk" || c.gm) return; const d = datesOf(p); if(!(monday(d.harvest) < w && w < monday(d.clear)) || (p.done || {}).clear) return; (by[p.crop] = by[p.crop] || []).push(p); });
   return Object.keys(by).map(id => { const c = CROP[id], every = c.style === "pick" ? 1 : 2, key = "h:" + id, beds = Array.from(new Set(by[id].map(p => bedById(p.bed) ? bedById(p.bed).name : ""))).filter(Boolean);
     return {id:key, every, harvest:true, text:(c.style === "pick" ? "Pick " : "Lift ") + c.name.toLowerCase() + (c.style === "ground" ? " as you need it" : ""), meta:(beds.length ? beds.join(", ") + " · " : "") + (c.style === "pick" ? "picking often keeps it coming" : monthOf(datesOf(by[id][0]).clear) <= 3 || monthOf(datesOf(by[id][0]).clear) >= 11 ? "can stay in the ground over winter" : "until " + fmt(datesOf(by[id][0]).clear)), done:R.done[key] === w}; }).filter(r => dueBy(r.id, r.every, w));
 }
@@ -724,7 +794,7 @@ function render(){
 }
 function viewTodo(){
   const rj = harvestDue(thisWeek).concat(routineDue(thisWeek)), pj = prepJobs();
-  const routineCard = '<div class="card routine"><div class="card-h"><h3>Regular jobs</h3><button class="btn small ghost" data-act="routine-edit">Change</button></div>' + (rj.length ? '<ul class="jobs">' + rj.map(r => '<li class="job' + (r.done ? " done" : "") + '"><input type="checkbox" id="r-' + r.id + '" data-rjob="' + r.id + '"' + (r.done ? " checked" : "") + '><label for="r-' + r.id + '"><b><span class="kind ' + (r.harvest ? "harvest" : "routine") + '">' + (r.every === 1 ? "Weekly" : r.every >= 52 ? "Yearly" : "Every " + r.every + " wks") + "</span>" + esc(r.text) + '</b><span class="meta">' + esc(r.meta) + "</span></label></li>").join("") + "</ul>" : '<p class="small muted">Nothing regular due this week.</p>') + "</div>";
+  const routineCard = '<div class="card routine"><div class="card-h"><h3>Regular jobs</h3><button class="btn small ghost" data-act="routine-edit">Change</button></div>' + (rj.length ? '<ul class="jobs">' + rj.map(r => '<li class="job' + (r.done ? " done" : "") + '"><input type="checkbox" id="r-' + r.id + '" data-rjob="' + r.id + '"' + (r.done ? " checked" : "") + '><label for="r-' + r.id + '"><b><span class="kind ' + (r.harvest ? "harvest" : "routine") + '">' + (r.every === 1 ? "Weekly" : r.every >= 52 ? "Yearly" : "Every " + r.every + " wks") + "</span>" + esc(r.text) + '</b><span class="meta">' + esc(r.meta) + "</span></label>" + (r.harvest ? '<button class="btn small" style="margin-left:auto;flex:none" data-act="log" data-crop="' + r.id.slice(2) + '">Log</button>' : "") + "</li>").join("") + "</ul>" : '<p class="small muted">Nothing regular due this week.</p>') + "</div>";
   const prepCard = pj.length ? '<div class="card"><div class="card-h"><h3>Get your beds ready</h3><button class="btn small" data-act="nav" data-view="garden">Beds</button></div><ul class="jobs">' + pj.map(j => '<li class="job"><button class="prep-dot" style="--c:' + PREP[prepOf(j.b)].col + '" data-act="prep" data-bed="' + j.b.id + '" aria-label="Update ' + esc(j.b.name) + '"></button><span class="lbl"><b>' + esc(j.text) + (j.late ? ' <span class="flag bad">Soon</span>' : "") + '</b><span class="meta">' + esc(j.meta) + '</span></span><button class="btn small" style="margin-left:auto;flex:none" data-act="prep-next" data-bed="' + j.b.id + '">Done</button></li>').join("") + "</ul></div>" : "";
   const nw = P.beds.filter(needsWhat);
   const whatCard = nw.length ? '<div class="card what-card"><div class="card-h"><h3>What’s growing in your planted beds?</h3></div><p class="small" style="margin-bottom:10px">Tell the planner what’s in the ground now, when it went in and when you expect to pick it. It keeps that space and plans the next crop to follow straight on.</p><div class="row">' + nw.map(b => '<button class="btn small" data-act="ex-add" data-bed="' + b.id + '">' + esc(b.name) + "</button>").join("") + "</div></div>" : "";
@@ -734,10 +804,10 @@ function viewTodo(){
   const now = jobs.filter(j => j.week === thisWeek).sort(byDate);
   const soon = [1, 2, 3].map(i => ({w:addWeeks(thisWeek, i), list:jobs.filter(j => j.week === addWeeks(thisWeek, i)).sort(byDate)}));
   const next = jobs.filter(j => !j.done && j.week > addWeeks(thisWeek, 3)).sort(byDate)[0];
-  const li = j => '<li class="job' + (j.done ? " done" : "") + '"><input type="checkbox" id="j-' + j.p.id + "-" + j.key + '" data-job="' + j.p.id + '" data-key="' + j.key + '"' + (j.done ? " checked" : "") + '><label for="j-' + j.p.id + "-" + j.key + '"><b><span class="kind ' + j.kind + '">' + {sow:"Sow", plant:"Plant", harvest:"Pick", clear:"Clear"}[j.kind] + "</span>" + esc(j.text) + '</b><span class="meta">' + esc(j.meta) + (j.week !== thisWeek ? " · week of " + fmt(j.week) : "") + "</span></label></li>";
+  const li = j => '<li class="job' + (j.done ? " done" : "") + '"><input type="checkbox" id="j-' + j.p.id + "-" + j.key + '" data-job="' + j.p.id + '" data-key="' + j.key + '"' + (j.done ? " checked" : "") + '><label for="j-' + j.p.id + "-" + j.key + '"><b><span class="kind ' + j.kind + '">' + {sow:"Sow", plant:"Plant", harvest:"Pick", clear:"Clear"}[j.kind] + "</span>" + esc(j.text) + '</b><span class="meta">' + esc(j.meta) + (j.week !== thisWeek ? " · week of " + fmt(j.week) : "") + "</span></label>" + (j.kind === "harvest" && j.week <= thisWeek ? '<button class="btn small" style="margin-left:auto;flex:none" data-act="log" data-crop="' + j.p.crop + '" data-id="' + j.p.id + '">Log</button>' : "") + "</li>";
   return '<div class="hero"><div><p class="eyebrow">This week</p><h1>Week of ' + fmt(thisWeek) + '</h1></div><p class="small muted">' + (lfw > 0 ? lfw + " week" + (lfw === 1 ? "" : "s") + " to your last frost (" + fmt(P.lf) + ")" : "Past your last frost") + "</p></div>" +
     whatCard + routineCard + prepCard + (late.length ? '<div class="card"><div class="card-h"><h3>Still to do</h3><span class="small muted">from the last few weeks</span></div><ul class="jobs">' + late.map(li).join("") + "</ul></div>" : "") +
-    '<div class="card"><div class="card-h"><h3>To do this week</h3></div>' + (now.length ? '<ul class="jobs">' + now.map(li).join("") + "</ul>" : '<p class="muted">Nothing this week.' + (next ? " Next up: " + esc(next.text.toLowerCase()) + ", week of " + fmt(next.week) + "." : "") + "</p>") + '<p class="small muted" style="margin-top:10px">Tick a job when you do it. If you’re early or late, the rest of that crop’s dates move to match.</p></div>' +
+    '<div class="card"><div class="card-h"><h3>To do this week</h3></div>' + (now.length ? '<ul class="jobs">' + now.map(li).join("") + "</ul>" : '<p class="muted">Nothing this week.' + (next ? " Next up: " + esc(next.text.toLowerCase()) + ", week of " + fmt(next.week) + "." : "") + "</p>") + '<p class="small muted" style="margin-top:10px">Tick a job when you do it. If you’re early or late, the rest of that crop’s dates move to match. <button class="linkish" data-act="remind">Get a weekly reminder on your phone</button></p></div>' +
     '<div class="card"><div class="card-h"><h3>Coming up</h3><button class="btn small" data-act="nav" data-view="cal">Full calendar</button></div>' + soon.map(s => '<p class="week-h">Week of ' + fmt(s.w) + "</p>" + (s.list.length ? '<ul class="jobs">' + s.list.map(li).join("") + "</ul>" : '<p class="small muted">Nothing planned.</p>')).join("") + "</div>";
 }
 function seasonMonths(){ const out = []; for(let i = 0; i < 15; i++){ const m = (9 + i) % 12, y = P.year - 1 + Math.floor((9 + i) / 12); out.push({y, m, d:y + "-" + pad(m + 1) + "-15"}); } return out; }
@@ -784,6 +854,7 @@ function viewMore(){
     '<div class="card"><h3>Look</h3><p class="small muted" style="margin:4px 0 12px">Choose how the planner looks on this device. Your plan stays the same.</p><div class="looks">' + LOOKS.map(l => '<button class="look-opt" data-act="look" data-look="' + l[0] + '" aria-pressed="' + (getLook() === l[0]) + '"><span class="look-sw look-' + l[0] + '" aria-hidden="true"><i></i><i></i><i></i></span><b>' + l[1] + '</b><span class="small muted">' + l[2] + '</span></button>').join("") + '</div></div>' +
     syncCard() +
     '<div class="card"><h3>Keep your plan safe</h3><p class="small" style="margin:6px 0 12px">Your plan saves itself in this browser. To use it on another device, or to keep a copy, save a plan file and open it there.' + (window.showSaveFilePicker ? " On this computer you can also link a file so every change is saved into it." : "") + '</p><div class="row"><button class="btn" data-act="file-save">Save plan file</button><button class="btn" data-act="file-open">Open plan file</button>' + (window.showSaveFilePicker ? '<button class="btn" data-act="file-link">' + (LINK.handle ? "Linked: " + esc(LINK.name) : "Link a plan file") + "</button>" : "") + '</div></div>' +
+    '<div class="card"><h3>Weekly reminder</h3>' + remindHTML() + "</div>" +
     '<div class="card"><h3>Calendar &amp; printing</h3><p class="small" style="margin:6px 0 12px">Print your sowing calendar, or add every job to your phone’s calendar.</p><div class="row"><button class="btn" data-act="nav" data-view="cal">Sowing calendar</button><button class="btn" data-act="ics">Add jobs to my calendar</button></div></div>' +
     '<div class="card"><h3>Start again</h3><div class="row" style="margin-top:10px"><button class="btn" data-act="setup" data-step="1">Run the setup again</button><button class="btn" data-act="example">Load Huw’s one-bed example</button><button class="btn danger" data-act="reset">Clear everything</button></div></div>' +
     '<div class="card"><h3>Where the advice comes from</h3><p class="small" style="margin-top:6px">Sowing and harvest months: Huw Richards’ <i>Master Vegetable Sowing List</i> and the one-bed example from <i>Productive Planting Plan 2.0</i>, and the <a href="https://realseeds.co.uk/Printablesowing.html" target="_blank" rel="noopener">Real Seeds sowing calendar</a>. Succession sowing: <a href="https://www.charlesdowding.co.uk/lessons/succession-and-rotation" target="_blank" rel="noopener">Charles Dowding</a> and the <a href="https://www.rhs.org.uk/advice/profile?PID=730" target="_blank" rel="noopener">RHS</a>. Easy crops: <a href="https://www.which.co.uk/reviews/grow-your-own/article/growing-vegetables/the-five-easiest-vegetables-to-grow" target="_blank" rel="noopener">Which? Gardening</a>. Varieties: the <a href="https://realseeds.co.uk/" target="_blank" rel="noopener">Real Seeds catalogue</a>' + (window.REALSEEDS ? ", last checked " + esc(fmtLong(window.REALSEEDS.updated)) : "") + '. Amounts follow a “how much food do we eat” sheet: portion × meals a week × weeks, plus 20%, divided by a typical yield.</p><p class="small" style="margin-top:8px">Want more (nursery trays, versions)? Try the <a href="full/">advanced planner</a>. It keeps its own, separate plan.</p></div>';
@@ -820,14 +891,14 @@ function pickCrop(opts){
   const fit = opts.gap ? gapIdeas(opts.gap, 8).map(x => ({c:x.c, month:x.t.month || monthOf(x.d.sow), yr:x.t.yr != null ? x.t.yr : parse(x.d.sow).getFullYear() - P.year, clear:x.d.clear, follows:x.before && CROP[x.before.crop].follows.includes(x.c.id), plant:x.t.dates.plant || "", sow:x.d.sow})) : null;
   if(fit && !fit.length) fillers(opts.gap).forEach(f => fit.push(f));
   sheet(opts.gap ? "What could go here?" : "Add a crop",
-    (opts.gap ? '<p class="note" style="margin-bottom:14px">' + esc(opts.gapText) + "</p>" + (fit.length ? '<p class="label" style="margin-bottom:8px">These fit the gap</p><div class="tiles" style="margin-bottom:18px">' + fit.map(f => '<button class="tile" data-act="pick" data-crop="' + f.c.id + '" data-month="' + f.month + '" data-yr="' + f.yr + '"' + (f.plant ? ' data-plant="' + f.plant + '"' : "") + '><span class="dot fam-' + f.c.fam + '"></span><span>' + esc(f.c.name) + '<small class="muted" style="display:block;font-weight:400">' + (f.follows ? "follows well · " : "") + (f.plant ? "modules " + fmt(f.sow) + ", plant " + fmt(f.plant) : "sow " + (f.sow ? fmt(f.sow) : MON[f.month - 1])) + ", clear " + fmt(f.clear) + "</small></span></button>").join("") + "</div>" : '<p class="muted" style="margin-bottom:14px">Nothing in the guide fits this gap neatly. A green manure or a mulch keeps the soil covered.</p>') + '<p class="label" style="margin-bottom:8px">Or choose any crop</p>' : "") +
+    (opts.gap ? '<p class="note" style="margin-bottom:14px">' + esc(opts.gapText) + "</p>" + (fit.length ? '<p class="label" style="margin-bottom:8px">These fit the gap</p><div class="tiles" style="margin-bottom:18px">' + fit.map(f => '<button class="tile" data-act="pick" data-crop="' + f.c.id + '" data-month="' + f.month + '" data-yr="' + f.yr + '"' + (f.plant ? ' data-plant="' + f.plant + '"' : "") + '><span class="dot fam-' + f.c.fam + '"></span><span>' + esc(f.c.name) + '<small class="muted" style="display:block;font-weight:400">' + (f.follows ? "follows well · " : "") + (f.plant ? "modules " + fmt(f.sow) + ", plant " + fmt(f.plant) : "sow " + (f.sow ? fmt(f.sow) : MON[f.month - 1])) + ", clear " + fmt(f.clear) + "</small></span></button>").join("") + "</div>" : '<p class="muted" style="margin-bottom:14px">Nothing in the guide fits this gap neatly. A green manure or a mulch keeps the soil covered.</p>') + (() => { const g = opts.gap, list = CROPS.filter(c => c.gm).map(c => { const t = Object.assign({}, g, {}); const one = gmIdeaFor(g, c); return one; }).filter(Boolean); return list.length ? '<p class="label" style="margin-bottom:8px">Or cover the soil with a green manure</p><div class="tiles" style="margin-bottom:18px">' + list.map(x => '<button class="tile" data-act="pick" data-crop="' + x.c.id + '" data-month="' + x.t.month + '" data-yr="' + x.t.yr + '"' + (x.t.dates.harvest ? ' data-sow="' + x.t.dates.sow + '" data-cut="' + x.t.dates.harvest + '"' : "") + '><span class="dot fam-' + x.c.fam + '"></span><span>' + esc(x.c.name.replace(/ \(green manure\)/, "")) + '<small class="muted" style="display:block;font-weight:400">sow ' + fmt(x.d.sow) + ", cut " + fmt(x.d.harvest) + (x.c.fam === "legumes" ? " · adds nitrogen" : "") + "</small></span></button>").join("") + "</div>" : ""; })() + '<p class="label" style="margin-bottom:8px">Or choose any crop</p>' : "") +
     '<div class="field"><label for="q">Search</label><input type="search" id="q" placeholder="e.g. beans, kale, squash" autocomplete="off"></div>' + levelTiles("pick"), null, true);
 }
 function fillers(g){
   const before = P.plants.filter(p => p.bed === g.bed && parts(p).includes(g.part) && span(p)[1] <= g.from).sort((a, b) => span(b)[1] < span(a)[1] ? -1 : 1)[0];
   const likes = before ? CROP[before.crop].follows : [];
   const out = [];
-  for(const c of CROPS) for(const yr of [-1, 0, 1]) for(const m of c.huw.sow){ if(yr === -1 && m < 9) continue; const t = {crop:c.id, month:m, yr, half:"a", bed:g.bed, part:g.part, span:1}; const d = datesOf(t); if(d.in >= g.from && d.clear <= g.to && daysBetween(g.from, d.in) <= 42){ const f = likes.includes(c.id); out.push({c, month:m, yr, clear:d.clear, follows:f, idle:daysBetween(g.from, d.in) + daysBetween(d.clear, g.to) / 20 - (f ? 30 : 0) - (c.level === "easy" ? 5 : 0)}); break; } }
+  for(const c of CROPS.filter(x => !x.gm)) for(const yr of [-1, 0, 1]) for(const m of c.huw.sow){ if(yr === -1 && m < 9) continue; const t = {crop:c.id, month:m, yr, half:"a", bed:g.bed, part:g.part, span:1}; const d = datesOf(t); if(d.in >= g.from && d.clear <= g.to && daysBetween(g.from, d.in) <= 42){ const f = likes.includes(c.id); out.push({c, month:m, yr, clear:d.clear, follows:f, idle:daysBetween(g.from, d.in) + daysBetween(d.clear, g.to) / 20 - (f ? 30 : 0) - (c.level === "easy" ? 5 : 0)}); break; } }
   const seen = new Set(); return out.sort((a, b) => a.idle - b.idle).filter(f => !seen.has(f.c.id) && seen.add(f.c.id)).slice(0, 8);
 }
 /* the crop page: guide, variety, how much, when, where */
@@ -853,7 +924,7 @@ function whereOptions(p){ let h = '<option value="auto"' + (!p.bed ? " selected"
 function readCropForm(){
   const p = ED.p; const w = $("#c-where").value;
   if(w === "auto"){ p.bed = ""; p.part = 0; p.span = 1; p.auto = true; } else { const [b, i, n] = w.split(":"); p.bed = b; p.part = +i; p.span = +n || 1; p.auto = false; }
-  if($("#c-tray")){ const t = $("#c-tray").value, n = +$("#c-cells").value; if(n > 0 || t !== defaultTray(CROP[p.crop])) p.start = {type:t, cells:n > 0 ? n : Math.max(1, Math.ceil(plantsOf(p) * SPARE / (t === "pot7" ? 1 : MULTI[p.crop] || 1)))}; else delete p.start; }
+  if($("#c-tray")){ const t = $("#c-tray").value, n = +$("#c-cells").value; if(n > 0 || t !== defaultTray(CROP[p.crop])) p.start = {type:t, cells:n > 0 ? n : Math.max(1, Math.ceil(plantsOf(p) * SPARE / (t === "pot7" ? 1 : multiOf(p.crop) || 1)))}; else delete p.start; }
   const sv = $("#c-var").value; p.variety = sv === "__other" ? $("#c-var-other").value.trim() : sv;
   $$("[data-date]").forEach(el => { const k = el.dataset.date; if((p.done || {})[k]){ if(el.value) p.done[k] = el.value; else delete p.done[k]; } else { p.dates = p.dates || {}; if(el.value) p.dates[k] = el.value; else delete p.dates[k]; } });
   return p;
@@ -862,7 +933,7 @@ function preview(){
   const p = readCropForm(); const c = CROP[p.crop]; const t = Object.assign({}, p);
   if(p.auto) Object.assign(t, findSpace(t, areaOf(p) || 0));
   const d = datesOf(t), ch = checks(t);
-  const st = startOf(t), tw = trayWindow(t); if(st && tw && $("#c-tray-note")){ const free = freeCells(st.type, tw[0], tw[1], t); $("#c-tray-note").textContent = st.cells + " " + (st.type === "pot7" ? "pots" : "cells") + (MULTI[t.crop] && st.type !== "pot7" ? " (" + MULTI[t.crop] + " seeds a cell)" : "") + ", " + fmt(tw[0]) + " to " + fmt(tw[1]) + ". " + (capOf(st.type) ? (free >= st.cells ? free + " free then." : "Only " + Math.max(0, free) + " free then: try the other tray or a later sowing.") : "Add your trays in the Trays tab to check space."); $("#c-cells").placeholder = st.cells; }
+  const st = startOf(t), tw = trayWindow(t); if(st && tw && $("#c-tray-note")){ const free = freeCells(st.type, tw[0], tw[1], t); $("#c-tray-note").textContent = st.cells + " " + (st.type === "pot7" ? "pots" : "cells") + (multiOf(t.crop) && st.type !== "pot7" ? " (" + multiOf(t.crop) + " seeds a cell)" : "") + ", " + fmt(tw[0]) + " to " + fmt(tw[1]) + ". " + (capOf(st.type) ? (free >= st.cells ? free + " free then." : "Only " + Math.max(0, free) + " free then: try the other tray or a later sowing.") : "Add your trays in the Trays tab to check space."); $("#c-cells").placeholder = st.cells; }
   $("#preview").innerHTML = '<div class="dates"><div><small>Sow</small><b>' + fmtY(d.sow) + "</b></div>" + (d.plant ? "<div><small>Plant out</small><b>" + fmtY(d.plant) + "</b></div>" : "<div><small>Plant out</small><b>sown in place</b></div>") + "<div><small>Start picking</small><b>" + fmtY(d.harvest) + "</b></div><div><small>Space free</small><b>" + fmtY(d.clear) + "</b></div></div>" +
     (p.auto ? '<p class="small muted" style="margin-bottom:10px">' + (t.bed ? "Space found: " + esc(whereText(t)) : "No free space at that time: it will wait in your list until you make room.") + "</p>" : "") +
     (d.waited ? '<p class="note frost small" style="margin-bottom:10px">' + esc(c.name) + " is tender, so planting waits until after your last frost (" + fmt(P.lf) + ").</p>" : "") +
@@ -875,7 +946,7 @@ function calHTML(c){
   const huw = [], huwH = [], rs = [], rsH = [];
   for(let m = 1; m <= 12; m++){ huw.push(cellH(huwSow(m), huwSow(m))); huwH.push(cellH(huwHar(m), huwHar(m))); }
   if(c.rs){ const s = halves(c.rs.sow), sm = halves(c.rs.maybe), h = halves(c.rs.har), hs = halves(c.rs.store); for(let m = 0; m < 12; m++){ const k = i => s.has(i) ? "s" : sm.has(i) ? "sm" : ""; const kh = i => h.has(i) ? "h" : hs.has(i) ? "hm" : ""; rs.push(cellH(k(m * 2), k(m * 2 + 1))); rsH.push(cellH(kh(m * 2), kh(m * 2 + 1))); } }
-  return '<div class="cal" aria-label="Sowing and harvesting months"><span></span>' + MON.map(m => '<span class="m">' + m[0] + "</span>").join("") + row("Huw: sow", huw) + row("Huw: pick", huwH) + (c.rs ? row("Real Seeds: sow", rs) + row("Real Seeds: pick", rsH) : "") + '</div><div class="legend"><span><i style="background:#2B6643"></i>sow under cover</span><span><i style="background:#4FBF6A"></i>sow</span><span><i style="background:#BCE6C6"></i>also possible</span><span><i style="background:#4FA8D8"></i>pick</span>' + (c.rs && c.rs.store ? '<span><i style="background:#BEDDF0"></i>from store</span>' : "") + "</div>";
+  return '<div class="cal" aria-label="Sowing and harvesting months"><span></span>' + MON.map(m => '<span class="m">' + m[0] + "</span>").join("") + row(c.gm ? "Sow" : "Huw: sow", huw) + row(c.gm ? "Cut" : "Huw: pick", huwH) + (c.rs ? row("Real Seeds: sow", rs) + row("Real Seeds: pick", rsH) : "") + '</div><div class="legend"><span><i style="background:#2B6643"></i>sow under cover</span><span><i style="background:#4FBF6A"></i>sow</span><span><i style="background:#BCE6C6"></i>also possible</span><span><i style="background:#4FA8D8"></i>pick</span>' + (c.rs && c.rs.store ? '<span><i style="background:#BEDDF0"></i>from store</span>' : "") + "</div>";
 }
 /* the first sowing plus its follow-on sowings, all as suggested (not fixed) dates */
 function sowingsFor(p, n){
@@ -888,7 +959,7 @@ function saveCrop(){
   change(() => {
     if(!isNew){ delete p.auto; p.pin = true; const i = P.plants.findIndex(x => x.id === p.id); P.plants[i] = p; return; }
     P.plants.push(p); if(p.auto) placeAll(p, 0); else { delete p.auto; p.pin = true; const b = bedById(p.bed); if(b) p.area = r1(partArea(b) * (p.span || 1)); }
-    if(!wantOf(p.crop)){ const w = ensureWant(p.crop, p.variety); w.amt.pw = 0; }
+    if(!wantOf(p.crop) && !c.gm){ const w = ensureWant(p.crop, p.variety); w.amt.pw = 0; }
   }, isNew ? c.name + " added" : "Saved");
   closeSheet();
 }
@@ -936,6 +1007,8 @@ function example(){
 const LINK = {handle:null, name:"", ok:false};
 function planFile(){ return new Blob([JSON.stringify(P, null, 1)], {type:"application/json"}); }
 async function deliver(blob, name){
+  /* calendar files: open them, so a phone offers to add the events (sharing the file doesn't on an iPhone) */
+  if(blob.type === "text/calendar" && matchMedia("(pointer:coarse)").matches){ const u = URL.createObjectURL(blob); location.href = u; setTimeout(() => URL.revokeObjectURL(u), 60000); return; }
   const f = new File([blob], name, {type:blob.type});
   if(matchMedia("(pointer:coarse)").matches && navigator.canShare && navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f]}); return; }catch(e){ if(e.name === "AbortError") return; } }
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -972,6 +1045,40 @@ async function writeLinked(){ try{ const w = await LINK.handle.createWritable();
 async function restoreLink(){ if(!window.showSaveFilePicker) return; const h = await kv("link"); if(!h || !h.queryPermission) return; LINK.handle = h; LINK.name = h.name; LINK.ok = (await h.queryPermission({mode:"readwrite"})) === "granted"; if(LINK.ok){ try{ const d = JSON.parse(await (await h.getFile()).text()); if(d.app === APP && (d.updated || "") > (P.updated || "")){ P = upgrade(d); try{ localStorage.setItem(KEY, JSON.stringify(P)); }catch(e){} } }catch(e){} } }
 function linkBanner(){ const el = $("#link-banner"); if(!el) return; el.hidden = !(LINK.handle && !LINK.ok); }
 async function reconnect(){ try{ LINK.ok = (await LINK.handle.requestPermission({mode:"readwrite"})) === "granted"; }catch(e){} if(LINK.ok){ await writeLinked(); toast("Saving to " + LINK.name + " again"); } render(); }
+/* ---------- weekly reminder: one calendar event a week, with an alert, listing that week's jobs ---------- */
+const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const remind = () => Object.assign({day:5, hour:9}, P.remind || {});
+function weekList(w, first){
+  const jobs = allJobs().filter(j => !j.done && j.week === w).sort(byDate).map(j => j.text);
+  const pick = harvestDue(w).map(r => r.text), reg = routineDue(w).filter(r => !r.harvest).map(r => r.text);
+  const prep = prepJobs().filter(j => first || (j.need && j.need >= w && j.need < addWeeks(w, 3))).map(j => j.text);
+  return jobs.concat(prep, pick, reg);
+}
+function remindHTML(){
+  const r = remind();
+  return '<p class="small" style="margin-bottom:10px">Get an alert on your phone once a week listing that week’s jobs: what to sow, plant out, pick and clear. It’s added to your phone’s own calendar, so it works without this page open.</p>' +
+    '<p class="label" style="margin-bottom:6px">Which day?</p><div class="chips" style="margin-bottom:10px">' + DAYS.map((d, i) => '<button class="chip" data-act="rm-day" data-d="' + i + '" aria-pressed="' + (r.day === i) + '">' + d.slice(0, 3) + "</button>").join("") + "</div>" +
+    '<div class="field" style="max-width:220px"><label for="rm-hour">What time?</label><select id="rm-hour">' + [7, 8, 9, 10, 12, 17, 18, 19, 20].map(h => '<option value="' + h + '"' + (r.hour === h ? " selected" : "") + ">" + (h < 12 ? h + " am" : h === 12 ? "12 noon" : (h - 12) + " pm") + "</option>").join("") + "</select></div>" +
+    '<button class="btn primary" data-act="rm-ics">Add weekly reminders to my calendar</button>' +
+    '<p class="small muted" style="margin-top:10px">On an iPhone, open the file and tap <b>Add All</b>. On Android, open it with Google Calendar or your calendar app. It covers the next 12 months. If your plan changes a lot, delete the old “Allotment” events and add it again.</p>';
+}
+function remindSheet(){ ED = {type:"remind"}; sheet("Weekly reminder", remindHTML(), '<span style="flex:1"></span><button class="btn" data-act="close">Done</button>'); }
+function icsText(x){ return String(x).replace(/[\\;,]/g, m => "\\" + m).replace(/\n/g, "\\n"); }
+function remindICS(){
+  const r = remind(), st = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+  const L = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Allotment planner//EN","CALSCALE:GREGORIAN","X-WR-CALNAME:" + icsText(P.name + " weekly jobs")]; let n = 0;
+  for(let i = 0; i < 52; i++){
+    const w = addWeeks(thisWeek, i), day = addDays(w, r.day); if(i === 0 && day < today) continue;
+    const list = weekList(w, n === 0); if(!list.length) continue; n++;
+    const head = list.slice(0, 2).map(t => t.charAt(0).toLowerCase() + t.slice(1)).join(", ") + (list.length > 2 ? " and " + (list.length - 2) + " more" : "");
+    const start = day.replace(/-/g, "") + "T" + pad(r.hour) + "0000";
+    L.push("BEGIN:VEVENT","UID:week-" + w + "@allotment-planner","DTSTAMP:" + st,"DTSTART:" + start,"DURATION:PT30M","SUMMARY:" + icsText("Allotment: " + head),"DESCRIPTION:" + icsText(list.map(t => "• " + t).join("\n")),"TRANSP:TRANSPARENT","BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:" + icsText("Allotment jobs this week"),"TRIGGER:PT0M","END:VALARM","END:VEVENT");
+  }
+  L.push("END:VCALENDAR");
+  if(!n){ toast("Nothing planned in the next year yet: choose some crops first"); return; }
+  deliver(new Blob([L.join("\r\n")], {type:"text/calendar"}), "allotment weekly reminders.ics");
+  toast(plural(n, "weekly reminder") + " ready to add to your calendar");
+}
 function ics(){
   const st = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z"), e = s => String(s).replace(/[\\;,]/g, m => "\\" + m);
   const L = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Allotment planner//EN","X-WR-CALNAME:" + e(P.name + " jobs")];
@@ -1086,12 +1193,21 @@ document.addEventListener("click", e => {
     "stage-edit": stageSheet,
     radd: () => { const t = $("#r-text").value.trim(); if(!t){ $("#r-text").focus(); return; } const R = R0(); R.custom.push({id:uid("r"), text:t, every:+$("#r-every").value, months:(SEASONS.find(x => x[0] === $("#r-when").value) || [])[2] || null}); save(); routineSheet(); render(); },
     rdel: () => { const R = R0(); R.custom = R.custom.filter(c => c.id !== el.dataset.id); save(); routineSheet(); render(); },
-    pick: () => { const p = newPlant(el.dataset.crop, el.dataset.month ? +el.dataset.month : null, el.dataset.yr != null ? +el.dataset.yr : null); if(el.dataset.plant){ p.dates = {plant:el.dataset.plant}; const s = datesOf(p).sow; p.month = monthOf(s); p.half = parse(s).getDate() > 15 ? "b" : "a"; p.yr = parse(s).getFullYear() - P.year; } if(ED && ED.opts && ED.opts.gap){ p.bed = ED.opts.gap.bed; p.part = ED.opts.gap.part; p.span = 1; p.auto = false; } cropSheet(p, true); },
+    pick: () => { const p = newPlant(el.dataset.crop, el.dataset.month ? +el.dataset.month : null, el.dataset.yr != null ? +el.dataset.yr : null); if(el.dataset.cut) p.dates = {sow:el.dataset.sow, harvest:el.dataset.cut}; if(el.dataset.plant){ p.dates = {plant:el.dataset.plant}; const s = datesOf(p).sow; p.month = monthOf(s); p.half = parse(s).getDate() > 15 ? "b" : "a"; p.yr = parse(s).getFullYear() - P.year; } if(ED && ED.opts && ED.opts.gap){ p.bed = ED.opts.gap.bed; p.part = ED.opts.gap.part; p.span = 1; p.auto = false; } cropSheet(p, true); },
     edit: () => { const p = P.plants.find(x => x.id === el.dataset.id); if(p) (p.existing && bedById(p.bed) ? existingSheet(bedById(p.bed), p) : cropSheet(p, false)); },
     m: () => { ED.p.month = +el.dataset.m; ED.p.yr = yrFor(CROP[ED.p.crop], ED.p.month); ED.p.dates = {}; $$("#mchips .chip").forEach(b => b.setAttribute("aria-pressed", b === el)); $$("[data-date]").forEach(i => { if(!(ED.p.done || {})[i.dataset.date]) i.value = ""; }); preview(); },
     half: () => { ED.p.half = el.dataset.h; $$('[data-act="half"]').forEach(b => b.setAttribute("aria-pressed", b === el)); preview(); },
     "seed-order": orderSheet,
-    "gap-add": () => { const b = bedById(el.dataset.bed), c = CROP[el.dataset.crop]; const p = newPlant(c.id, +el.dataset.month, +el.dataset.yr); Object.assign(p, {bed:b.id, part:+el.dataset.part, span:1, half:el.dataset.half || "a", pin:true, area:r1(partArea(b))}); delete p.auto; if(el.dataset.plant) p.dates = {plant:el.dataset.plant}; const d = datesOf(p); if(d.plant){ p.month = monthOf(d.sow); p.half = parse(d.sow).getDate() > 15 ? "b" : "a"; p.yr = parse(d.sow).getFullYear() - P.year; } change(() => { P.plants.push(p); if(!wantOf(c.id)){ const w = ensureWant(c.id); w.amt.pw = 0; } }, c.name + " added to " + whereText(p) + (d.plant ? ": start it in modules " + fmt(d.sow) : "")); },
+    log: () => logSheet(el.dataset.crop, el.dataset.id),
+    remind: remindSheet,
+    "rm-day": () => { P.remind = Object.assign(remind(), {day:+el.dataset.d}); save(); $$('[data-act="rm-day"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.d === el.dataset.d)); },
+    "rm-ics": remindICS,
+    "lg-unit": () => { ED.unit = el.dataset.u; $$("#lg-unit button").forEach(b => b.setAttribute("aria-pressed", b === el)); },
+    "lg-save": () => logSave(!!el.dataset.more),
+    "lg-del": () => { const id = el.dataset.id; change(() => { P.harvests = P.harvests.filter(h => h.id !== id); }, "Entry deleted"); logPlants(); },
+    "yield-mine": () => { const id = el.dataset.crop; change(() => { wantOf(id).amt.yield = +el.dataset.y; replanCrop(id); }, "Planning " + CROP[id].name.toLowerCase() + " with your own yield"); },
+    "yield-guide": () => { const id = el.dataset.crop; change(() => { delete wantOf(id).amt.yield; replanCrop(id); }, "Back to the guide’s yield"); },
+    "gap-add": () => { const b = bedById(el.dataset.bed), c = CROP[el.dataset.crop]; const p = newPlant(c.id, +el.dataset.month, +el.dataset.yr); Object.assign(p, {bed:b.id, part:+el.dataset.part, span:1, half:el.dataset.half || "a", pin:true, area:r1(partArea(b))}); delete p.auto; if(el.dataset.plant) p.dates = {plant:el.dataset.plant}; if(el.dataset.cut) p.dates = {sow:el.dataset.sow, harvest:el.dataset.cut}; const d = datesOf(p); if(d.plant){ p.month = monthOf(d.sow); p.half = parse(d.sow).getDate() > 15 ? "b" : "a"; p.yr = parse(d.sow).getFullYear() - P.year; } change(() => { P.plants.push(p); if(!wantOf(c.id) && !c.gm){ const w = ensureWant(c.id); w.amt.pw = 0; } }, c.name + " added to " + whereText(p) + (d.plant ? ": start it in modules " + fmt(d.sow) : "")); },
     "gap-more": () => { const b = bedById(el.dataset.bed), i = +el.dataset.part, from = el.dataset.from, to = el.dataset.to; pickCrop({gap:{bed:b.id, part:i, from, to}, gapText:b.name + (b.parts > 1 ? ", part " + LETTER[i] : "") + " is free from " + fmtY(from) + " until " + (to >= (P.year + 1) + "-03-01" ? "next spring" : fmtY(to)) + "."}); },
     indoors: () => { const on = el.dataset.v === "1"; if(!!P.indoors === on) return; if(!P.setupDone || !P.wants.length){ P.indoors = on; save(); $$('[data-act="indoors"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.v === el.dataset.v)); return; } change(() => { P.indoors = on; fillAll(); }, on ? "Early sowings under cover switched on; beds refilled" : "Early sowings under cover switched off; beds refilled"); },
     "so-read": () => { ED.rows = $("#so-text").value.split(/\n+/).map(readOrderLine).filter(Boolean); orderRows(); },
@@ -1177,6 +1293,8 @@ document.addEventListener("change", e => {
   if(t.id === "s-name"){ change(() => P.name = t.value.trim() || "My plot", "Saved"); return; }
   if(t.id === "s-year"){ const y = +t.value; if(y > 2000){ change(() => { const dy = y - P.year; P.year = y; P.lf = (+P.lf.slice(0, 4) + dy) + P.lf.slice(4); P.ff = (+P.ff.slice(0, 4) + dy) + P.ff.slice(4); }, "Plan moved to " + y); } return; }
   if(t.id === "s-lf" || t.id === "s-ff"){ if(t.value) change(() => { P[t.id === "s-lf" ? "lf" : "ff"] = t.value; }, "Frost date saved: sowing dates updated"); return; }
+  if(t.id === "rm-hour"){ P.remind = Object.assign(remind(), {hour:+t.value}); save(); return; }
+  if(t.id === "lg-crop"){ ED.plant = ""; logPlants(); return; }
   if(ED && ED.type === "existing" && t.closest("#sheet")){ if(t.id === "ex-crop"){ const c = CROP[t.value]; $("#ex-vlist").innerHTML = c ? varietiesOf(c.id).map(v => '<option value="' + esc(v.name) + '">').join("") : ""; } exPreview(); return; }
   if(ED && ED.type === "crop" && t.closest("#sheet")) preview();
 });
@@ -1195,6 +1313,6 @@ document.addEventListener("keydown", e => { if(e.key === "Escape" && $("#sheet")
   else if(!P.setupDone){ W = {}; setup(0); }
   setLook(getLook());
   pull(true);
-  window.__plan = {get P(){ return P; }, datesOf, checks, fillers, amountPlan, CROP, trayUse, startOf, prepLeft, routineDue, harvestDue, issuesOf};
+  window.__plan = {get P(){ return P; }, myYield, weekList, seasonGaps, gmIdea, amountPlan2:(id) => amountPlan(CROP[id], wantOf(id).amt), datesOf, checks, fillers, amountPlan, CROP, trayUse, startOf, prepLeft, routineDue, harvestDue, issuesOf};
 })();
 })();

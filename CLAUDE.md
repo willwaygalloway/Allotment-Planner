@@ -17,6 +17,9 @@ A free, static allotment planner hosted on GitHub Pages (https://willwaygalloway
   - Portions default to standard sizes per person (`STD` in `data/crops.js`: 80 g, the NHS 5-a-day portion; potatoes 200 g; flavourings less) × people (`stdPortion()`).
   - Seeds: `seedsFor()` (×1.3 in modules, ×2 sown direct, ×1.1 sets/tubers). `w.seeds` is seeds you have; `w.packets` lists varieties. "Seed order" (`orderSheet()`, `readOrderLine()`) matches pasted lines to Real Seeds varieties, then crop names and `ALIAS`.
   - Crops with `succ` get a "Sow little and often" note (`successionNote()`).
+  - Cut-and-come-again leaves (`CUT_LEAF` in `data/crops.js`, `isCut()`, `w.amt.cut`): 100 plants a m², first cut 2 weeks sooner, 4 seeds a module.
+  - Harvest log: `P.harvests` = `[{id, crop, date, g, plant}]` (`logSheet()`). `myYield()` works out kg a m² from finished plantings; "Plan with mine" sets `w.amt.yield`, which `amountPlan()` uses instead of `eat[3]`.
+  - Green manures are crops with `gm:true` (`GM_CROPS` in `data/crops.js`, level "gm" so they're not in the chooser). They never get a want; their jobs are sow → cut down → bed ready. Winter ones (`winter:true`) are cut on 1 March (`gmFix()`). `gmIdea()` offers one for each gap (no mustard before brassicas; legumes before hungry crops).
   - `placeShifted()` moves a sowing up to two months either way (within `sowOK()` months) when there's no room on its date. `P.indoors` (greenhouse or windowsill) allows hardy crops' under-cover months.
   - Beds tab "Gaps to fill" (`seasonGaps()`, `gapIdeas()`, `useShare()`): free runs of 6+ weeks, Mar–Oct, with a crop to start in modules so it's planted the week space frees (fixed `dates.plant`). Your own crops score first.
   - `replanCrop()` and `fillAll()` place sowings across bed parts. They prefer ready beds and full sun for sun-lovers (`spacePenalty`).
@@ -29,6 +32,7 @@ A free, static allotment planner hosted on GitHub Pages (https://willwaygalloway
   - In the client, sync state lives in localStorage `allotment-simple:sync`. `push()` runs 2 s after a save, and `pull()` runs when the page regains focus, when it comes back online, and every 60 s. On a conflict the newer plan wins and the other is kept as Undo.
   - `data/sync-config.js` holds `SYNC_URL`; sync stays off if it's empty.
 - **Plot map on phones:** a tap selects and the page scrolls; dragging needs "Move things" on (`mapMove`), except with a mouse. Arrow buttons nudge 10 cm; −/+ zoom (`mapZoom`).
+- **Weekly reminder:** Settings › Weekly reminder (`P.remind` = `{day, hour}`, Monday = 0) makes a calendar file with one event a week for 12 months, each listing that week's jobs (`weekList()`) with an alert. On phones, calendar files open directly (`deliver()`) so the phone offers to add them.
 - **Storage:** the plan lives in localStorage `allotment-simple:plan`. On desktop Chrome, you can also save and open a plan file or link a file (File System Access).
 
 ## Files
@@ -59,7 +63,7 @@ python3 -m http.server 8766            # in the repo root, then open http://loca
 node tests/sync-server.mjs             # local copy of the sync service on :8787 (Node 22+, uses node:sqlite)
 node tests/flow.js                     # set-up → choose crops → edit amounts → move a sowing → regular jobs
 node tests/sync.js                     # two devices pairing and syncing against the local sync service
-node tests/features.js                 # map on a phone, planted beds, standard portions, seed order, gaps
+node tests/features.js                 # map on a phone, planted beds, portions, seed order, gaps, cut-and-come-again, harvest log, reminders, green manures
 ```
 
 - The tests need Playwright with Chromium. Screenshots go to `tests/shots/` (gitignored); look at them after UI changes.
@@ -71,6 +75,5 @@ node tests/features.js                 # map on a phone, planted beds, standard 
 
 1. **Sync is deployed** (Dec 2026) at `https://allotment-sync.willwaygalloway.workers.dev` (Cloudflare account "Default account", D1 database `allotment-sync`, id in `sync/wrangler.jsonc`). To redeploy from a cloud session: the environment holds a Cloudflare API token for api.cloudflare.com, so run `npx wrangler@4 deploy` in `sync/` with `CLOUDFLARE_API_TOKEN=proxy-injected CLOUDFLARE_ACCOUNT_ID=af0fd80709b208ad437c0c6314891c14 WRANGLER_SEND_METRICS=false`. Will then uses Settings › Sync between devices › Start syncing and scans the QR code on his phone.
 2. **Looks (live on `main`, Dec 2026):** Settings › Look offers three looks, kept per device in localStorage `allotment-simple:look` (an inline script in `index.html` applies it before first paint): "Potting bench" (default, the `v6`/`v7` blocks in `style.css`), "Seed packet" (`[data-look="seed"]`, Fraunces headings, ink outlines) and "Soil and chalk" (`[data-look="soil"]`, dark, Kalam headings). Motion is in the `v8` block: tab changes slide by direction via the View Transitions API (`turnPage()`), sheets slide up and close with an animation, and all of it is off under reduced motion. Check all three looks after UI changes.
-3. **New features on branch `claude/wizardly-gates-x10zwi`** (Dec 2026): phone map, Planted beds, standard portions, seed order, gaps to fill. Not on `main` until Will has tried them.
-4. **Salads:** consider cut-and-come-again spacing (about 100 plants per m², as on Will's sheet). `density()` currently gives "1 plant per sowing" for lettuce.
-5. **Will's own crops:** he plans to give his list of crops, sowing dates and real tray numbers. His sheet had 70 HR20 cells, 120 CD60 cells and 38 pots. Enter these through the app (or his plan file), not the code, then report tray clashes and when cells free up.
+3. **New features on branch `claude/wizardly-gates-x10zwi`** (Dec 2026): phone map, Planted beds, standard portions, seed order, gaps to fill, cut-and-come-again salads, harvest log, weekly reminder, green manures. Not on `main` until Will has tried them. Trial copy (sync switched off, its own blank plan): Worker `allotment-planner-trial` at https://allotment-planner-trial.willwaygalloway.workers.dev. Redeploy from a cloud session with `CLOUDFLARE_API_TOKEN=proxy-injected CLOUDFLARE_ACCOUNT_ID=af0fd80709b208ad437c0c6314891c14 scripts/deploy_trial.sh`. It packs the site into the Worker script (`scripts/build_trial_worker.mjs`) because Pages is now part of Workers, and Workers asset uploads use a one-off token that the environment's proxy replaces (401).
+4. **Will's own crops:** he plans to give his list of crops, sowing dates and real tray numbers. His sheet had 70 HR20 cells, 120 CD60 cells and 38 pots. Enter these through the app (or his plan file), not the code, then report tray clashes and when cells free up.

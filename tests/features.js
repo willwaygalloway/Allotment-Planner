@@ -82,6 +82,43 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     const addBtn = await page.$('.gaps [data-act="gap-add"]');
     if(addBtn){ const n0 = (await P()).plants.length; await addBtn.click(); await page.waitForTimeout(300); ok((await P()).plants.length === n0 + 1, "a gap filled with one tap"); }
 
+    // cut-and-come-again lettuce: many more plants in the same space, and seeds to match
+    await page.click('.nav [data-view="crops"]'); await page.waitForTimeout(500);
+    const whole = await page.evaluate(() => window.__plan.amountPlan2("lettuce"));
+    await page.click('#cc-lettuce [data-act="amt"][data-k="cut"][data-v="1"]'); await page.waitForTimeout(300);
+    const cut = await page.evaluate(() => window.__plan.amountPlan2("lettuce"));
+    ok(cut.plants > whole.plants * 5, "cut-and-come-again lettuce plans about 100 plants a m² (" + whole.plants + " → " + cut.plants + " per sowing)");
+    await page.locator("#cc-lettuce").screenshot({path:OUT + "/f-" + label + "-9cut.png"});
+
+    // harvest log, and planning with your own yield once a sowing has finished
+    await page.click('#cc-lettuce [data-act="log"]');
+    await page.fill("#lg-amt", "1.5"); await page.click('[data-act="lg-unit"][data-u="kg"]');
+    await shot("10log");
+    await page.click('#sheet [data-act="lg-save"]:not([data-more])'); await page.waitForTimeout(300);
+    p = await P(); ok(p.harvests.length === 1 && p.harvests[0].g === 1500, "harvest of 1.5 kg logged");
+    const y = await page.evaluate(() => { const P = window.__plan.P; const q = P.plants.find(x => x.crop === "lettuce" && x.bed); q.done = Object.assign({}, q.done, {clear:"2027-04-05"}); P.harvests.push({id:"hx", crop:"lettuce", date:"2027-04-01", g:4000, plant:q.id}); return window.__plan.myYield("lettuce"); });
+    ok(y && y.kgm2 > 0, "your own yield worked out from logged harvests (" + (y && y.kgm2) + " kg a m²)");
+
+    // weekly reminder calendar
+    await page.click("#gear"); await page.waitForTimeout(400);
+    await page.click('[data-act="rm-day"][data-d="6"]'); await page.selectOption("#rm-hour", "18");
+    if(label === "desk"){
+      const [dl] = await Promise.all([page.waitForEvent("download"), page.click('[data-act="rm-ics"]')]);
+      const txt = require("fs").readFileSync(await dl.path(), "utf8");
+      ok(/BEGIN:VALARM/.test(txt) && /DTSTART:\d{8}T180000/.test(txt) && (txt.match(/BEGIN:VEVENT/g) || []).length > 10, "weekly reminder calendar: " + (txt.match(/BEGIN:VEVENT/g) || []).length + " weeks, each with an alert at 6 pm");
+      const firstDay = /DTSTART:(\d{8})/.exec(txt)[1]; ok(new Date(firstDay.slice(0, 4) + "-" + firstDay.slice(4, 6) + "-" + firstDay.slice(6)).getDay() === 0, "reminders fall on the chosen day (Sunday)");
+    }
+    ok((await P()).remind.day === 6 && (await P()).remind.hour === 18, "reminder day and time saved");
+    await page.locator(".card", {hasText:"Weekly reminder"}).screenshot({path:OUT + "/f-" + label + "-11remind.png"});
+
+    // green manures: offered for gaps, and sown as a planting with its own jobs
+    const gm = await page.evaluate(() => { const gs = window.__plan.seasonGaps(); for(const g of gs){ const x = window.__plan.gmIdea(g); if(x) return x.c.name; } return null; });
+    ok(!!gm, "a green manure suggested for a gap (" + gm + ")");
+    await page.click('.nav [data-view="garden"]'); await page.waitForTimeout(500);
+    const gmBtn = await page.$('.gaps [data-act="gap-add"][data-crop^="gm-"]');
+    if(gmBtn){ await gmBtn.click(); await page.waitForTimeout(300); p = await P(); const g1 = p.plants.find(q => /^gm-/.test(q.crop)); ok(!!g1 && !p.wants.some(w => /^gm-/.test(w.crop)), "green manure sown, and kept off the list of crops to eat"); }
+    await page.locator(".gaps").screenshot({path:OUT + "/f-" + label + "-12gm.png"});
+
     // map on a phone: a tap selects, a swipe scrolls, nothing moves unless Move things is on
     await page.click('[data-act="gview"][data-v="map"]'); await page.waitForTimeout(400);
     await page.evaluate(() => { const t = document.querySelector("#toast"); if(t) t.hidden = true; });

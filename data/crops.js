@@ -126,6 +126,29 @@ const CROPS = [
   {id:"turnips", name:"Turnips", fam:"brassicas", how:"module", sp:20, th:7, hw:5, succ:5,
    huw:H([4,5,6,7,8],[],[3,4],[6,7,8,9,10,11,12]), rs:R("3b-6b","3a,7a","7a-10a","10b-12b"), tip:"Multisow 4 seeds per module, or sow direct."}
 ];
+/* ---------- green manures ----------
+   Sown to cover bare soil between crops: they stop weeds and rain washing the goodness out, and the
+   clovers, beans and tares add nitrogen. General UK guidance (RHS, Garden Organic), not from Huw's list,
+   though the same fields are used: huw.sow = sowing months, huw.har = months you'd cut it, th = weeks
+   from sowing to cutting, hw = weeks to leave the cut tops before planting. For no-dig, cut at soil
+   level before it flowers or seeds (winter ones are cut at the start of March), leave the tops as a mulch or compost them, and plant straight in. */
+const GM_CROPS = [
+  {id:"gm-mustard", name:"Mustard (green manure)", fam:"brassicas", how:"direct", sp:3, th:6, hw:1, gm:true,
+   huw:H([3,4,5,6,7,8,9],[],null,[4,5,6,7,8,9,10,11]), tip:"The quickest cover: six weeks from sowing to cutting. It’s in the cabbage family, so don’t use it before cabbages, kale or other brassicas."},
+  {id:"gm-phacelia", name:"Phacelia", fam:"other", how:"direct", sp:3, th:8, hw:2, gm:true,
+   huw:H([3,4,5,6,7,8,9],[],null,[5,6,7,8,9,10,11]), tip:"Feathery leaves and blue flowers bees love. Related to no vegetable, so it fits anywhere in a rotation. Cut it as the first flowers open."},
+  {id:"gm-buckwheat", name:"Buckwheat", fam:"other", how:"direct", sp:3, th:8, hw:2, gm:true, tender:true,
+   huw:H([5,6,7,8],[],null,[7,8,9,10]), tip:"A fast summer cover that smothers weeds. Frost kills it, so sow after your last frost."},
+  {id:"gm-clover", name:"Crimson clover", fam:"legumes", how:"direct", sp:3, th:10, hw:2, gm:true,
+   huw:H([3,4,5,6,7,8],[],null,[5,6,7,8,9,10,11,3,4]), tip:"Adds nitrogen for the next crop, and its red flowers feed bees. Good before hungry crops like brassicas, squash and sweetcorn."},
+  {id:"gm-tares", winter:true, name:"Winter tares", fam:"legumes", how:"direct", sp:3, th:26, hw:3, gm:true,
+   huw:H([7,8,9],[],null,[2,3,4,5]), tip:"A vetch that grows through winter and adds nitrogen. Cut it in early spring, three weeks before you plant."},
+  {id:"gm-fieldbeans", winter:true, name:"Field beans (green manure)", fam:"legumes", how:"direct", sp:10, th:22, hw:3, gm:true,
+   huw:H([9,10,11],[],null,[2,3,4]), tip:"Big seeds you can sow late into autumn. They stand the winter and add nitrogen. Cut in early spring."},
+  {id:"gm-rye", winter:true, name:"Grazing rye", fam:"other", how:"direct", sp:3, th:24, hw:4, gm:true,
+   huw:H([8,9,10,11],[],null,[2,3,4]), tip:"The hardiest winter cover, with deep roots that open up the soil. It’s tough to cut: do it four weeks before planting and cover with compost or cardboard."}
+];
+CROPS.push.apply(CROPS, GM_CROPS);
 /* ---------- how easy, how much, how often ----------
    level: "easy" = staples and easy to grow, "try" = a bit more care, "skill" = needs warmth, space,
    a long season or pest protection. Based on Which? Gardening's easiest veg (lettuce, beans,
@@ -159,7 +182,8 @@ const GUIDE = {
   "cauliflower":{level:"skill", eat:[500,1,6,5], keep:0}, "cauliflower-winter":{level:"skill", eat:[500,1,6,3], keep:0},
   "cabbage-spring":{level:"skill", eat:[400,1,8,4], keep:0}, "cabbage-summer":{level:"skill", eat:[400,1,10,4], keep:0}, "cabbage-winter":{level:"skill", eat:[400,1,14,4], keep:0},
   "sprouts":{level:"skill", eat:[250,1,12,1.5], keep:0}, "psb-summer":{level:"skill", eat:[250,1,8,1], keep:0}, "psb-early":{level:"skill", eat:[250,1,8,1], keep:0},
-  "napa":{level:"skill", eat:[400,1,6,3], keep:0}, "oca":{level:"skill", eat:[300,1,8,2], keep:3}, "salsify":{level:"skill", eat:[200,1,10,2], keep:0}
+  "napa":{level:"skill", eat:[400,1,6,3], keep:0},
+  "gm-mustard":{level:"gm", eat:[0,0,0,1], keep:0}, "gm-phacelia":{level:"gm", eat:[0,0,0,1], keep:0}, "gm-buckwheat":{level:"gm", eat:[0,0,0,1], keep:0}, "gm-clover":{level:"gm", eat:[0,0,0,1], keep:0}, "gm-tares":{level:"gm", eat:[0,0,0,1], keep:0}, "gm-fieldbeans":{level:"gm", eat:[0,0,0,1], keep:0}, "gm-rye":{level:"gm", eat:[0,0,0,1], keep:0}, "oca":{level:"skill", eat:[300,1,8,2], keep:3}, "salsify":{level:"skill", eat:[200,1,10,2], keep:0}
 };
 /* Dowding's second crops: what follows well when a crop is cleared */
 const FOLLOWS = {"potato-early":["leeks","lettuce","beetroot"], "potato-second":["leeks","lettuce","beetroot"], "onions-sets":["chicory","spinach"], "onions-seed":["chicory","spinach"], "beetroot":["celery","spinach"], "carrots":["kale","cabbage-spring","calabrese"], "courgettes":["spring-onion","cabbage-spring"], "bean-climbing":["garlic"], "bean-runner":["garlic"], "squash-winter":["garlic"], "garlic":["leeks","carrots","beetroot"], "bean-broad":["leeks","kale"], "peas":["leeks","kale","fennel"], "lettuce":["fennel","bean-bush","beetroot"], "radish":["bean-bush","courgettes"]};
@@ -234,6 +258,9 @@ const FOOD = {
 /* sun: "full" crops sulk in shade; "shade" crops cope with part shade and like it in midsummer */
 const SUN_FULL = ["aubergine","basil","bean-bush","bean-climbing","bean-runner","courgettes","cucumbers","peppers","squash-summer","squash-winter","sweetcorn","tomatoes","onions-seed","onions-sets","garlic","shallots","oca"];
 const SUN_SHADE = ["lettuce","spinach","chard","rocket","mustards","pak-choi","parsley","coriander","kale","chicory","radish","beetroot","peas"];
+/* Leafy crops you can grow as cut-and-come-again leaves: sown thickly (about 100 plants a m², as on
+   Will's 2026 sheet), cut 3–5 cm above the base every 2–3 weeks so they regrow. true = the usual way to grow it. */
+const CUT_LEAF = {"lettuce":false, "rocket":true, "mustards":true, "spinach":false, "chard":false, "pak-choi":false};
 /* Standard portion for one adult, in grams. 80 g is the NHS "one of your 5 a day" portion of veg
    (3 heaped tablespoons, or a cereal bowl of salad). Potatoes don't count towards 5 a day; a main-meal
    portion is about 200 g. Garlic, herbs and spring onions are flavourings, so their portions are small. */

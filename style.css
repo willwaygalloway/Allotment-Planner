@@ -554,3 +554,9 @@ body{background:var(--paper)}
 .gap-list li>div:first-child{flex:1 1 320px;min-width:0}
 .gap-list p{margin-top:4px}
 .gaps .card-h{flex-wrap:wrap}
+.cc-log{margin-top:6px}
+.log-list{list-style:none;margin:0;padding:0}
+.log-list li{display:flex;gap:12px;align-items:center;padding:6px 0;border-top:1px solid var(--rule)}
+.log-list li:first-child{border-top:0}
+.log-list li b{margin-left:auto}
+#lg-unit button{min-width:44px}
