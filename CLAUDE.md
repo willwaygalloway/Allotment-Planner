@@ -58,7 +58,7 @@ A free, static allotment planner hosted on GitHub Pages (https://willwaygalloway
 
 - The repository is public and GitHub Pages serves every file in it, this one included. Keep names, emails, account ids and the owner's own plan out of all files.
 - Unavoidable: the GitHub username is in the site address and the sync address.
-- The owner's own early commits carry their personal email in the public git history. Removing it means rewriting history, which needs the owner's go-ahead.
+- Dec 2026: with the owner's go-ahead, history was rewritten so the owner's commits use their GitHub no-reply address. Never commit with a personal email. GitHub may still serve the old commits to anyone who has their exact ids until GitHub Support purges them.
 
 ## Rules to keep
 
