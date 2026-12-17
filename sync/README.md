@@ -72,3 +72,11 @@ The deploy settings are in `sync/wrangler.jsonc`. Otherwise, follow the dashboar
 - **Plans are capped at 1 MB.** A full allotment plan is about 50 KB.
 - **The free Cloudflare plan is plenty.** One person saving all day uses a tiny fraction of the daily allowance. If the site gets busy, Cloudflare's usage page shows how close you are.
 - **Keep a backup.** Save a plan file now and then.
+
+## Feedback from people trying the planner
+
+The same Worker collects feedback. Anyone using the planner can send a message from the link at the bottom of each page; only you can read them.
+
+- The messages are kept in the `feedback` table (created by `schema.sql`).
+- To read them you need an owner key. Make up a long random one, then store its SHA-256 hash as a Worker secret: in this folder run `npx wrangler secret put OWNER_KEY_HASH` and paste the hash. Never put the key itself in the code.
+- Open the planner once on each of your devices with `#owner=YOUR-KEY` on the end of the address. Settings then shows a **Feedback inbox**.

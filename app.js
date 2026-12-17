@@ -865,6 +865,7 @@ function render(){
   $("#plan-name").textContent = P.name || "My plot";
   const main = $("#main");
   main.innerHTML = view === "garden" ? viewGarden() : view === "crops" ? viewCrops() : view === "cal" ? viewCalendar() : view === "trays" ? viewTrays() : view === "more" ? viewMore() : view === "help" ? viewHelp() : viewTodo();
+  main.insertAdjacentHTML("beforeend", fbFoot());
   showSaved(); linkBanner();
 }
 function viewTodo(){
@@ -873,7 +874,7 @@ function viewTodo(){
   const prepCard = pj.length ? '<div class="card"><div class="card-h"><h3>Get your beds ready</h3><button class="btn small" data-act="nav" data-view="garden">Beds</button></div><ul class="jobs">' + pj.map(j => '<li class="job"><button class="prep-dot" style="--c:' + PREP[prepOf(j.b)].col + '" data-act="prep" data-bed="' + j.b.id + '" aria-label="Update ' + esc(j.b.name) + '"></button><span class="lbl"><b>' + esc(j.text) + (j.late ? ' <span class="flag bad">Soon</span>' : "") + '</b><span class="meta">' + esc(j.meta) + '</span></span><button class="btn small" style="margin-left:auto;flex:none" data-act="prep-next" data-bed="' + j.b.id + '">Done</button></li>').join("") + "</ul></div>" : "";
   const nw = P.beds.filter(needsWhat);
   const whatCard = nw.length ? '<div class="card what-card"><div class="card-h"><h3>What’s growing in your planted beds?</h3></div><p class="small" style="margin-bottom:10px">Tell the planner what’s in the ground now, when it went in and when you expect to pick it. It keeps that space and plans the next crop to follow straight on.</p><div class="row">' + nw.map(b => '<button class="btn small" data-act="ex-add" data-bed="' + b.id + '">' + esc(b.name) + "</button>").join("") + "</div></div>" : "";
-  const steps = stepsCard();
+  const steps = stepsCard() + (ownerKey && newCount() ? '<p class="note small" style="margin-bottom:14px"><b>' + plural(newCount(), "new feedback message") + '.</b> <button class="linkish" data-act="inbox">Read ' + (newCount() === 1 ? "it" : "them") + "</button></p>" : "");
   if(!P.plants.length) return steps + whatCard + prepCard + '<div class="card empty"><h2>Nothing planned yet</h2><p>Choose the crops you like to eat. The planner works out how much to grow, fills your beds, and tells you when to sow, plant and pick.</p><button class="btn primary big" data-act="wants">Choose what to grow</button></div>' + routineCard;
   const jobs = allJobs(); const lfw = Math.round(daysBetween(today, P.lf) / 7);
   const late = jobs.filter(j => !j.done && j.week < thisWeek && j.week >= addWeeks(thisWeek, -6)).sort(byDate);
@@ -930,6 +931,8 @@ function viewMore(){
     '<div class="card"><h3>Look</h3><p class="small muted" style="margin:4px 0 12px">Choose how the planner looks on this device. Your plan stays the same.</p><div class="looks">' + LOOKS.map(l => '<button class="look-opt" data-act="look" data-look="' + l[0] + '" aria-pressed="' + (getLook() === l[0]) + '"><span class="look-sw look-' + l[0] + '" aria-hidden="true"><i></i><i></i><i></i></span><b>' + l[1] + '</b><span class="small muted">' + l[2] + '</span></button>').join("") + '</div></div>' +
     syncCard() +
     '<div class="card"><h3>Keep your plan safe</h3><p class="small" style="margin:6px 0 12px">Your plan saves itself in this browser. To use it on another device, or to keep a copy, save a plan file and open it there.' + (window.showSaveFilePicker ? " On this computer you can also link a file so every change is saved into it." : "") + '</p><div class="row"><button class="btn" data-act="file-save">Save plan file</button><button class="btn" data-act="file-open">Open plan file</button>' + (window.showSaveFilePicker ? '<button class="btn" data-act="file-link">' + (LINK.handle ? "Linked: " + esc(LINK.name) : "Link a plan file") + "</button>" : "") + '</div></div>' +
+    inboxCard() +
+    (FB_URL ? '<div class="card"><h3>Feedback and ideas</h3><p class="small" style="margin:4px 0 10px">Found a problem, or wish the planner did something? Send a message to the person who runs it.</p><div class="row"><button class="btn small" data-act="feedback" data-k="bug">Report a problem</button><button class="btn small" data-act="feedback" data-k="idea">Suggest a feature</button></div></div>' : "") +
     '<div class="card"><h3>Weekly reminder</h3>' + remindHTML() + "</div>" +
     '<div class="card"><h3>Calendar &amp; printing</h3><p class="small" style="margin:6px 0 12px">Print your sowing calendar, or add every job to your phone’s calendar.</p><div class="row"><button class="btn" data-act="nav" data-view="cal">Sowing calendar</button><button class="btn" data-act="ics">Add jobs to my calendar</button></div></div>' +
     '<div class="card"><h3>Start again</h3><div class="row" style="margin-top:10px"><button class="btn" data-act="setup" data-step="1">Run the setup again</button><button class="btn" data-act="example">Load Huw’s one-bed example</button><button class="btn danger" data-act="reset">Clear everything</button></div></div>' +
@@ -1107,7 +1110,8 @@ function viewHelp(){
     '<div class="seg" style="margin-bottom:14px"><button data-act="help-tab" data-t="quick" aria-pressed="' + (helpTab === "quick") + '">Quick start</button><button data-act="help-tab" data-t="full" aria-pressed="' + (helpTab === "full") + '">Full guide</button></div>' +
     (helpTab === "quick" ? '<div class="card"><ol class="guide-steps">' + G.quick.map(x => "<li><b>" + x[0] + "</b><p>" + x[1] + "</p></li>").join("") + "</ol></div>"
       : '<div class="guide-full">' + G.full.map((x, i) => '<details class="card guide-sec"' + (i === 0 ? " open" : "") + "><summary><h3>" + x[0] + "</h3></summary>" + x[1] + "</details>").join("") + "</div>") +
-    (P.setupDone ? "" : '<div class="card"><p style="margin-bottom:10px">Ready to try it?</p><button class="btn primary" data-act="start">Start planning</button></div>');
+    (P.setupDone ? "" : '<div class="card"><p style="margin-bottom:10px">Ready to try it?</p><button class="btn primary" data-act="start">Start planning</button></div>') +
+    (FB_URL ? '<div class="card"><h3>Tell us what you think</h3><p class="small" style="margin:4px 0 10px">Something not working, or an idea for the planner? Every message is read.</p><div class="row"><button class="btn" data-act="feedback" data-k="bug">Report a problem</button><button class="btn" data-act="feedback" data-k="idea">Suggest a feature</button></div></div>' : "");
 }
 function example(){
   const y = P.year; if(!P.sections.length) P.sections.push({id:uid("s"), name:"Section 1"});
@@ -1203,6 +1207,65 @@ function ics(){
   const L = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Allotment planner//EN","X-WR-CALNAME:" + e(P.name + " jobs")];
   allJobs().filter(j => !j.done && j.date >= addWeeks(thisWeek, -1)).forEach(j => { const d = j.week.replace(/-/g, ""); L.push("BEGIN:VEVENT","UID:" + j.p.id + "-" + j.key + "@allotment-planner","DTSTAMP:" + st,"DTSTART;VALUE=DATE:" + d,"DTEND;VALUE=DATE:" + addDays(j.week, 1).replace(/-/g, ""),"SUMMARY:" + e(j.text + " (this week)"),"DESCRIPTION:" + e(j.meta),"TRANSP:TRANSPARENT","END:VEVENT"); });
   L.push("END:VCALENDAR"); deliver(new Blob([L.join("\r\n")], {type:"text/calendar"}), "allotment jobs.ics");
+}
+
+/* ---------- feedback from people trying the planner (sent to the sync service, see sync/worker.js) ---------- */
+const FB_URL = String(window.FEEDBACK_URL || window.SYNC_URL || "").replace(/\/+$/, "");
+const VERSION = "2026-12-17";
+const OKEY = KEY + ":owner";
+let ownerKey = (() => { try{ return localStorage.getItem(OKEY) || ""; }catch(e){ return ""; } })();
+let INBOX = null;
+const FB_KINDS = [["bug", "Something’s not working", "What happened, and what did you expect? Which page were you on?"], ["idea", "An idea or request", "What would you like the planner to do?"], ["comment", "Anything else", "What do you think?"]];
+function fbContext(){ return {page:view, look:getLook(), device:matchMedia("(pointer:coarse)").matches ? "phone or tablet" : "computer", width:innerWidth, beds:P.beds.length, crops:(P.wants || []).length, start:P.quick ? "quick start" : P.setupDone ? "full set-up" : "not set up yet", version:VERSION}; }
+function feedbackSheet(kind){
+  if(!FB_URL){ sheet("Send feedback", '<p>Feedback isn’t switched on for this copy of the planner.</p>', '<span style="flex:1"></span><button class="btn" data-act="close">Close</button>'); return; }
+  ED = {type:"feedback", kind:kind || "idea"}; const k = FB_KINDS.find(x => x[0] === ED.kind);
+  sheet("Send feedback",
+    '<p style="margin-bottom:12px">Tell the person who runs this planner what works, what doesn’t, or what you’d like it to do. Every message is read. Your plan itself isn’t sent.</p>' +
+    '<div class="chips" style="margin-bottom:12px">' + FB_KINDS.map(x => '<button class="chip" data-act="fb-kind" data-k="' + x[0] + '" aria-pressed="' + (x[0] === ED.kind) + '">' + x[1] + "</button>").join("") + "</div>" +
+    '<div class="field"><label for="fb-text">Your message</label><textarea id="fb-text" rows="6" maxlength="4000" placeholder="' + esc(k[2]) + '"></textarea></div>' +
+    '<div class="field"><label for="fb-contact">Your name or email <span class="muted small">(only if you’d like a reply)</span></label><input type="text" id="fb-contact" maxlength="200" autocomplete="email"></div>' +
+    '<label class="small" style="display:flex;gap:8px;align-items:flex-start;margin:4px 0 6px"><input type="checkbox" id="fb-ctx" checked style="margin-top:3px"> <span>Include which page I’m on and whether I’m on a phone or computer <span class="muted">(helps track down problems)</span></span></label>' +
+    '<div class="hp" aria-hidden="true"><label for="fb-website">Leave this empty</label><input type="text" id="fb-website" tabindex="-1" autocomplete="off"></div>' +
+    '<p class="small muted" id="fb-msg" role="status"></p>',
+    '<button class="btn" data-act="close">Cancel</button><span style="flex:1"></span><button class="btn primary" data-act="fb-send">Send</button>');
+  $("#fb-text").focus();
+}
+async function sendFeedback(btn){
+  const text = $("#fb-text").value.trim(), msg = $("#fb-msg");
+  if(text.length < 2){ msg.textContent = "Write a few words first."; $("#fb-text").focus(); return; }
+  btn.disabled = true; btn.textContent = "Sending…"; msg.textContent = "";
+  try{
+    const r = await fetch(FB_URL + "/feedback", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({kind:ED.kind, text, contact:$("#fb-contact").value.trim(), context:$("#fb-ctx").checked ? fbContext() : {}, website:$("#fb-website").value})});
+    if(r.status === 429) throw new Error("slow");
+    if(!r.ok) throw new Error("bad");
+    sheet("Thank you", '<p style="margin-bottom:8px">Your ' + (ED.kind === "bug" ? "report" : ED.kind === "idea" ? "idea" : "message") + " has been sent.</p><p class=\"small muted\">If you left your name or email, you may get a reply.</p>", '<button class="btn" data-act="feedback">Send another</button><span style="flex:1"></span><button class="btn primary" data-act="close">Done</button>');
+  }catch(e){
+    btn.disabled = false; btn.textContent = "Send";
+    msg.textContent = e.message === "slow" ? "That’s a lot of messages in an hour. Please try again a little later." : "It couldn’t be sent just now. Check you’re online and try again: your message is still here.";
+  }
+}
+const fbFoot = () => FB_URL ? '<div class="fb-foot no-print"><span>Trying out the planner?</span><button class="linkish" data-act="feedback">Send feedback or an idea</button></div>' : "";
+/* the owner's inbox: only on devices opened once with the private owner link (address#owner=KEY) */
+async function ownerFetch(path, opts){ const r = await fetch(FB_URL + "/feedback" + (path || ""), Object.assign({}, opts || {}, {headers:Object.assign({"X-Owner-Key":ownerKey, "Content-Type":"application/json"}, (opts || {}).headers || {})})); if(r.status === 403) throw new Error("key"); if(!r.ok) throw new Error("net"); return r.json(); }
+async function loadInbox(){ if(!ownerKey || !FB_URL) return; try{ const j = await ownerFetch(""); INBOX = {items:j.items, at:Date.now()}; }catch(e){ INBOX = {items:(INBOX && INBOX.items) || [], err:e.message}; } }
+const newCount = () => INBOX ? INBOX.items.filter(x => !x.done).length : 0;
+function inboxCard(){
+  if(!ownerKey || !FB_URL) return "";
+  const n = newCount();
+  return '<div class="card inbox-card"><div class="card-h"><h3>Feedback inbox</h3>' + (n ? '<span class="flag">' + n + " new</span>" : "") + '</div><p class="small muted" style="margin:4px 0 10px">' + (INBOX ? INBOX.err === "key" ? "This device’s owner link has stopped working." : plural(INBOX.items.length, "message") + " from people trying the planner. Only you can see these, on devices you’ve opened with your owner link." : "Loading…") + '</p><div class="row"><button class="btn small primary" data-act="inbox">Open the inbox</button><button class="btn small ghost" data-act="owner-forget">Stop showing it on this device</button></div></div>';
+}
+function inboxSheet(){
+  ED = {type:"inbox"}; const items = (INBOX && INBOX.items) || [], label = k => (FB_KINDS.find(x => x[0] === k) || FB_KINDS[2])[1];
+  const ctx = c => { const bits = [c.page && "page: " + c.page, c.device, c.start, c.beds != null && plural(c.beds, "bed"), c.crops != null && plural(c.crops, "crop"), c.look && "look: " + c.look].filter(Boolean); return bits.length ? '<span class="small muted">' + esc(bits.join(" · ")) + "</span>" : ""; };
+  sheet("Feedback inbox", (INBOX && INBOX.err === "net" ? '<p class="note warn small" style="margin-bottom:10px">Couldn’t load new messages just now. Showing what was here last time.</p>' : "") +
+    (items.length ? '<ul class="inbox">' + items.map(x => '<li class="' + (x.done ? "done" : "") + '"><div class="ib-h"><span class="kind ' + (x.kind === "bug" ? "harvest" : x.kind === "idea" ? "sow" : "routine") + '">' + esc(label(x.kind)) + '</span><span class="small muted">' + fmtLong(x.created.slice(0, 10)) + "</span></div><p class=\"ib-text\">" + esc(x.text) + "</p>" + (x.contact ? '<p class="small"><b>From:</b> ' + esc(x.contact) + "</p>" : "") + ctx(x.context || {}) +
+      '<div class="row" style="margin-top:8px"><button class="btn small" data-act="ib-done" data-id="' + x.id + '" data-v="' + (x.done ? 0 : 1) + '">' + (x.done ? "Mark as new" : "Mark as dealt with") + '</button><button class="btn small ghost danger" data-act="ib-del" data-id="' + x.id + '">Delete</button></div></li>').join("") + "</ul>" : '<p class="muted">No feedback yet. Share the planner’s link and messages will appear here.</p>'),
+    '<button class="btn" data-act="inbox-refresh">Check for new</button><span style="flex:1"></span><button class="btn primary" data-act="close">Done</button>', true);
+}
+async function claimOwner(k){
+  ownerKey = k; try{ await ownerFetch(""); localStorage.setItem(OKEY, k); await loadInbox(); view = "more"; render(); toast("This device can now read feedback: see Settings"); }
+  catch(e){ ownerKey = ""; toast(e.message === "key" ? "That owner link isn’t right" : "Couldn’t check the owner link: are you online?"); }
 }
 
 /* ---------- sync between devices (optional: needs SYNC_URL, see sync/README.md) ---------- */
@@ -1317,6 +1380,14 @@ document.addEventListener("click", e => {
     m: () => { ED.p.month = +el.dataset.m; ED.p.yr = yrFor(CROP[ED.p.crop], ED.p.month); ED.p.dates = {}; $$("#mchips .chip").forEach(b => b.setAttribute("aria-pressed", b === el)); $$("[data-date]").forEach(i => { if(!(ED.p.done || {})[i.dataset.date]) i.value = ""; }); preview(); },
     half: () => { ED.p.half = el.dataset.h; $$('[data-act="half"]').forEach(b => b.setAttribute("aria-pressed", b === el)); preview(); },
     "seed-order": () => orderSheet(),
+    feedback: () => feedbackSheet(el.dataset.k),
+    "fb-kind": () => { ED.kind = el.dataset.k; $$('[data-act="fb-kind"]').forEach(b => b.setAttribute("aria-pressed", b === el)); $("#fb-text").placeholder = FB_KINDS.find(x => x[0] === ED.kind)[2]; },
+    "fb-send": () => sendFeedback(el),
+    inbox: async () => { inboxSheet(); await loadInbox(); if(ED && ED.type === "inbox") inboxSheet(); },
+    "inbox-refresh": async () => { el.disabled = true; el.textContent = "Checking…"; await loadInbox(); inboxSheet(); render(); },
+    "ib-done": async () => { const it = INBOX.items.find(x => x.id === el.dataset.id); try{ await ownerFetch("/" + el.dataset.id, {method:"PATCH", body:JSON.stringify({done:el.dataset.v === "1"})}); it.done = el.dataset.v === "1"; }catch(e){ toast("Couldn’t save that just now"); } inboxSheet(); render(); },
+    "ib-del": async () => { if(!confirmTwice(el, "Tap again to delete")) return; try{ await ownerFetch("/" + el.dataset.id, {method:"DELETE"}); INBOX.items = INBOX.items.filter(x => x.id !== el.dataset.id); }catch(e){ toast("Couldn’t delete that just now"); } inboxSheet(); render(); },
+    "owner-forget": () => { if(!confirmTwice(el, "Tap again: you’ll need the owner link to see it again")) return; ownerKey = ""; INBOX = null; try{ localStorage.removeItem(OKEY); }catch(e){} render(); toast("The inbox is hidden on this device"); },
     quick: () => { W = {quick:true, q:(W && W.q) || null}; setup(1); },
     "qs-n": () => { W.q.n = clamp(W.q.n + +el.dataset.d, 1, 48); $("#qs-n").textContent = W.q.n; },
     "qs-size": () => { W.q.size = +el.dataset.i; $$('[data-act="qs-size"]').forEach(b => b.setAttribute("aria-pressed", b === el)); },
@@ -1450,9 +1521,11 @@ document.addEventListener("keydown", e => { if(e.key === "Escape" && $("#sheet")
   render();
   const hm = /[#&]sync=([a-z0-9-]+)/i.exec(location.hash);
   if(hm){ history.replaceState(null, "", location.pathname + location.search); await joinSync(hm[1]); }
+  else if(/[#&]owner=([A-Za-z0-9_-]{20,})/.test(location.hash)){ const k = /[#&]owner=([A-Za-z0-9_-]{20,})/.exec(location.hash)[1]; history.replaceState(null, "", location.pathname + location.search); await claimOwner(k); if(!P.setupDone){ W = {}; setup(0); } }
   else if(/[#&]guide\b/.test(location.hash)){ view = "help"; render(); }
   else if(!P.setupDone){ W = {}; setup(0); }
   setLook(getLook());
+  if(ownerKey){ loadInbox().then(() => { if(!$("#sheet") && (view === "todo" || view === "more")) render(); }); }
   pull(true);
   window.__plan = {get P(){ return P; }, myYield, weekList, seasonGaps, gmIdea, amountPlan2:(id) => amountPlan(CROP[id], wantOf(id).amt), datesOf, checks, fillers, amountPlan, CROP, trayUse, startOf, prepLeft, routineDue, harvestDue, issuesOf};
 })();

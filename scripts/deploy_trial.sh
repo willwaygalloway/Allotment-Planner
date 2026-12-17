@@ -11,7 +11,8 @@ OUT="$(mktemp -d)"
 trap 'rm -r -- "$OUT"' EXIT
 cp index.html app.js style.css favicon.svg "$OUT"/
 cp -r data fonts vendor "$OUT"/
-printf '/* Trial copy: sync is off so it never touches your real plan. */\nwindow.SYNC_URL = "";\n' > "$OUT/data/sync-config.js"
+FB="$(sed -n 's/^window.SYNC_URL = "\(.*\)";$/\1/p' data/sync-config.js)"
+printf '/* Trial copy: sync is off so it never touches your real plan; feedback still works. */\nwindow.SYNC_URL = "";\nwindow.FEEDBACK_URL = "%s";\n' "$FB" > "$OUT/data/sync-config.js"
 export WRANGLER_SEND_METRICS=false
 export WRANGLER_HIDE_BANNER=true
 # the files go inside the Worker script itself (a separate asset upload doesn't get through this

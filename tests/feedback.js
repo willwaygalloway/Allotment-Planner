@@ -1,0 +1,59 @@
+/* Feedback: a tester sends a problem report and an idea; the owner reads them in the inbox.
+   Needs the site on :8766 and the local sync service on :8787 (node tests/sync-server.mjs). */
+const {chromium, devices} = require("playwright"); const OUT = __dirname + "/shots"; require("fs").mkdirSync(OUT, {recursive:true});
+const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCode = 1; } else console.log("ok  ", msg); };
+const OWNER = "test-owner-key-0123456789";
+(async () => {
+  const b = await chromium.launch(); const errs = [];
+  const mk = async (opts) => { const ctx = await b.newContext(opts); await ctx.route("**/data/sync-config.js", r => r.fulfill({contentType:"text/javascript", body:'window.SYNC_URL = "http://localhost:8787";'})); const p = await ctx.newPage(); p.on("pageerror", e => errs.push(e.message)); p.on("console", m => { if(m.type() === "error" && !/403|429/.test(m.text())) errs.push(m.text()); }); return p; };
+
+  // a tester on a phone, straight from the shared guide link
+  const t = await mk(devices["iPhone 13"]);
+  await t.goto("http://localhost:8766/#guide"); await t.waitForTimeout(400);
+  ok(await t.isVisible("text=Tell us what you think"), "the guide invites feedback");
+  await t.click('[data-act="feedback"][data-k="bug"]');
+  await t.fill("#fb-text", "The plot map was hard to use on my phone"); await t.fill("#fb-contact", "Sam");
+  await t.screenshot({path:OUT + "/fb-phone-form.png"});
+  await t.click('[data-act="fb-send"]'); await t.waitForTimeout(400);
+  ok(await t.isVisible("text=Your report has been sent"), "a problem report is sent");
+  await t.screenshot({path:OUT + "/fb-phone-thanks.png"});
+  await t.click('#sheet [data-act="feedback"]'); await t.click('[data-act="fb-kind"][data-k="idea"]');
+  await t.fill("#fb-text", "Please add a watering log"); await t.click('[data-act="fb-send"]'); await t.waitForTimeout(400);
+  ok(await t.isVisible("text=Your idea has been sent"), "an idea is sent");
+  await t.click('#sheet .foot [data-act="close"]');
+  ok(await t.isVisible(".fb-foot"), "every page has a feedback link at the bottom");
+  // an empty message isn't sent; a robot filling the hidden field is quietly ignored
+  await t.click('.fb-foot [data-act="feedback"]'); await t.click('[data-act="fb-send"]');
+  ok(/Write a few words/.test(await t.textContent("#fb-msg")), "an empty message asks for words first");
+  await t.click('#sheet .foot [data-act="close"]');
+  const robot = await t.evaluate(() => fetch("http://localhost:8787/feedback", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({kind:"idea", text:"buy cheap pills", website:"spam.example"})}).then(r => r.status));
+  ok(robot === 200, "a robot gets a polite reply but nothing is stored");
+  // nobody else can read the inbox
+  const peek = await t.evaluate(() => fetch("http://localhost:8787/feedback").then(r => r.status));
+  ok(peek === 403, "the inbox can't be read without the owner key");
+  ok(!(await t.evaluate(() => !!document.querySelector(".inbox-card"))), "testers don't see an inbox");
+
+  // the owner opens the private link once, then reads the inbox
+  const o = await mk({viewport:{width:1200, height:900}});
+  await o.goto("http://localhost:8766/#owner=" + OWNER); await o.waitForTimeout(800);
+  if(await o.isVisible("#sheet")) await o.click('#sheet .sheet-h [data-act="close"]');
+  ok(!/owner=/.test(await o.evaluate(() => location.href)), "the owner key is wiped from the address bar");
+  await o.click("#gear"); await o.waitForTimeout(400);
+  ok(await o.isVisible(".inbox-card >> text=2 new"), "Settings shows 2 new messages (not the robot's)");
+  await o.click('[data-act="inbox"]'); await o.waitForTimeout(500);
+  const items = await o.$$eval(".inbox li .ib-text", l => l.map(x => x.textContent));
+  ok(items.length === 2 && items.includes("Please add a watering log"), "both messages are in the inbox");
+  ok(await o.isVisible(".inbox >> text=From: Sam"), "the tester's name shows");
+  ok(await o.isVisible(".inbox >> text=phone or tablet"), "with which page and device it came from");
+  await o.screenshot({path:OUT + "/fb-desk-inbox.png"});
+  await o.click('[data-act="ib-done"] >> nth=0'); await o.waitForTimeout(400);
+  ok(await o.$$eval(".inbox li.done", l => l.length) === 1, "a message can be marked as dealt with");
+  await o.click('[data-act="ib-del"] >> nth=1'); await o.click('[data-act="ib-del"] >> nth=1'); await o.waitForTimeout(400);
+  ok(await o.$$eval(".inbox li", l => l.length) === 1, "a message can be deleted");
+  // a wrong owner link doesn't unlock anything
+  const x = await mk({viewport:{width:1200, height:900}});
+  await x.goto("http://localhost:8766/#owner=not-the-right-key-at-all-123"); await x.waitForTimeout(800);
+  ok(!(await x.evaluate(() => !!localStorage.getItem("allotment-simple:plan:owner"))), "a wrong owner link isn't saved");
+  console.log("errors", JSON.stringify(errs));
+  await b.close();
+})();
