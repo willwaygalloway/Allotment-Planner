@@ -1,10 +1,14 @@
 # Allotment Planner: notes for Claude
 
-A free, static allotment planner hosted on GitHub Pages (https://willwaygalloway.github.io/Allotment-Planner/ — the capitals matter: the lowercase address is a 404). It's plain HTML, CSS and JavaScript with no build step, no framework and no npm dependencies for the site itself. The owner is Will, who has an allotment in the UK. He's not a developer, so explain things in plain words and do the technical steps for him where you can.
+A free, static allotment planner hosted on GitHub Pages (https://willwaygalloway.github.io/Allotment-Planner/ — the capitals matter: the lowercase address is a 404). It's plain HTML, CSS and JavaScript with no build step, no framework and no npm dependencies for the site itself. The owner has an allotment in the UK and isn't a developer, so explain things in plain words and do the technical steps for them where you can.
 
 ## What it does
 
-- **Set-up wizard** (`setup()` in `app.js`), in this order: welcome → region (frost dates) → how long you've had the plot (Year 1 / 2 / 3+) → sections and beds → seed trays. It then opens the crop chooser. Crops are deliberately not part of set-up.
+- **Two ways to start** (welcome screen, `setup(0)`):
+  - **Quick start** (`data-act="quick"`, `quickSpace()`, `quickBeds()`): region, then roughly how many beds, what size and whether they're ready. Then the crop chooser. Sets `P.quick`.
+  - **Full set-up** (`setup()`): welcome → region (frost dates) → how long you've had the plot (Year 1 / 2 / 3+) → sections and beds → seed trays. It then opens the crop chooser. Crops are deliberately not part of set-up.
+  - **Next steps** card on To do (`nextSteps()`, `stepsCard()`): the rest of the set-up, ticked off as it's done (`P.tick` = `{beds, prep, trays, remind, map}`, plus wants, seeds and existing crops). Hidden with `P.hideSteps`; a full set-up ticks beds, prep and trays straight away.
+  - **Guide**: the "?" button (`view = "help"`, `viewHelp()`), text in `data/guide.js` (`GUIDE.quick`, `GUIDE.full`). The address + `#guide` opens it before set-up, which makes it the link to share.
 - **Tabs:** To do, Beds (bed by bed, or a draggable plot map), Calendar (printable year grid), Trays, Crops. Settings is the gear icon.
 - **Beds**
   - Beds sit in sections and are named 1A, 1B… 2A…; the default size is 1.8 × 1.2 m (6 × 4 ft).
@@ -13,12 +17,15 @@ A free, static allotment planner hosted on GitHub Pages (https://willwaygalloway
   - Map position is `x`, `y` and `rot`, in metres.
 - **Crops tab: the planning heart**
   - `P.wants` holds one entry per crop: `{crop, variety, amt:{pw, por, use}}`.
-  - The amount follows Will's 2026 spreadsheet: kg = portion g × meals a week × weeks ÷ 1000 × 1.2. Weeks = the crop's fresh season + the storage months of the chosen use (`FOOD` in `data/crops.js`). Area = kg ÷ yield (`eat[3]`).
+  - The amount follows the owner's 2026 spreadsheet: kg = portion g × meals a week × weeks ÷ 1000 × 1.2. Weeks = the crop's fresh season + the storage months of the chosen use (`FOOD` in `data/crops.js`). Area = kg ÷ yield (`eat[3]`).
   - Portions default to standard sizes per person (`STD` in `data/crops.js`: 80 g, the NHS 5-a-day portion; potatoes 200 g; flavourings less) × people (`stdPortion()`).
   - Seeds: `seedsFor()` (×1.3 in modules, ×2 sown direct, ×1.1 sets/tubers). `w.seeds` is seeds you have; `w.packets` lists varieties. "Seed order" (`orderSheet()`, `readOrderLine()`) matches pasted lines to Real Seeds varieties, then crop names and `ALIAS`.
   - Crops with `succ` get a "Sow little and often" note (`successionNote()`).
   - Cut-and-come-again leaves (`CUT_LEAF` in `data/crops.js`, `isCut()`, `w.amt.cut`): 100 plants a m², first cut 2 weeks sooner, 4 seeds a module.
   - Harvest log: `P.harvests` = `[{id, crop, date, g, plant}]` (`logSheet()`). `myYield()` works out kg a m² from finished plantings; "Plan with mine" sets `w.amt.yield`, which `amountPlan()` uses instead of `eat[3]`.
+  - **Cut flowers** are crops with `flower:true`, `fam:"flowers"`, level "flowers" (`FLOWER_CROPS` in `data/crops.js`). They're planned by number of plants (`w.amt.n`, `pw:1` means planned) instead of kilos; no portions, harvest log or yields. `start` overrides the sowing words (dahlia tubers, tulip bulbs).
+  - **Your own crops** (`P.custom`, level "own"): typed in from the back of a seed packet in `packetSheet()` (sow indoors / outdoors / plant out / harvest-or-flowers months, spacing, frost-tender, seeds). `buildOwn()` turns that into a normal crop; `registerOwn()` adds them to `CROPS`/`CROP` on load and on every render. Reached from the crop chooser and from "Enter details" on an unrecognised seed-order line (which returns to the order with the line matched). Definitions are never deleted, so old plantings keep working.
+  - The chooser's groups come from `GROUPS()`: `LEVELS`, then cut flowers, then your own crops.
   - Green manures are crops with `gm:true` (`GM_CROPS` in `data/crops.js`, level "gm" so they're not in the chooser). They never get a want; their jobs are sow → cut down → bed ready. Winter ones (`winter:true`) are cut on 1 March (`gmFix()`). `gmIdea()` offers one for each gap (no mustard before brassicas; legumes before hungry crops).
   - `placeShifted()` moves a sowing up to two months either way (within `sowOK()` months) when there's no room on its date. `P.indoors` (greenhouse or windowsill) allows hardy crops' under-cover months.
   - Beds tab "Gaps to fill" (`seasonGaps()`, `gapIdeas()`, `useShare()`): free runs of 6+ weeks, Mar–Oct, with a crop to start in modules so it's planted the week space frees (fixed `dates.plant`). Your own crops score first.
@@ -47,11 +54,17 @@ A free, static allotment planner hosted on GitHub Pages (https://willwaygalloway
 | `full/` | The older "advanced" single-file planner. Kept for reference; it has its own plan storage |
 | `tests/` | Playwright checks (see below) |
 
+## Privacy (checked Dec 2026)
+
+- The repository is public and GitHub Pages serves every file in it, this one included. Keep names, emails, account ids and the owner's own plan out of all files.
+- Unavoidable: the GitHub username is in the site address and the sync address.
+- The owner's own early commits carry their personal email in the public git history. Removing it means rewriting history, which needs the owner's go-ahead.
+
 ## Rules to keep
 
-- **The site is public.** Never put Will's personal plan, beds or data into the code (`full/` has `STARTER = null` for this reason).
+- **The site is public.** Never put the owner's personal plan, beds, name, email or account details into the code or these notes (`full/` has `STARTER = null` for this reason).
 - **Real Seeds content:** only use variety names, seed counts, organic flags and tags, with links back to their pages. No descriptions, photos or prices.
-- **Huw Richards' sowing list** came from course material. Will has been told about this; don't copy more of it in.
+- **Huw Richards' sowing list** came from course material. The owner has been told about this; don't copy more of it in.
 - **Plain, friendly UK English** in the interface. Aim it at a beginner on a new allotment.
 - **The layout must work at phone width.** Check desktop and phone screenshots after UI changes.
 - **No external scripts or fonts at runtime.** Everything is self-hosted.
@@ -64,16 +77,17 @@ node tests/sync-server.mjs             # local copy of the sync service on :8787
 node tests/flow.js                     # set-up → choose crops → edit amounts → move a sowing → regular jobs
 node tests/sync.js                     # two devices pairing and syncing against the local sync service
 node tests/features.js                 # map on a phone, planted beds, portions, seed order, gaps, cut-and-come-again, harvest log, reminders, green manures
+node tests/start.js                    # quick start, next steps, the guide, cut flowers, crops from a seed packet (and the three looks)
 ```
 
 - The tests need Playwright with Chromium. Screenshots go to `tests/shots/` (gitignored); look at them after UI changes.
-- `flow.js` and `features.js` should print `errors []` for both desk and phone; `features.js` prints `FAIL` for any check that doesn't hold.
+- `flow.js`, `features.js` and `start.js` should print `errors []` for both desk and phone; `features.js` prints `FAIL` for any check that doesn't hold.
 - `sync.js` logs one expected `409 (Conflict)` from the conflict test.
 - `window.__plan` exposes `P` and some helpers for tests.
 
 ## Still to do
 
-1. **Sync is deployed** (Dec 2026) at `https://allotment-sync.willwaygalloway.workers.dev` (Cloudflare account "Default account", D1 database `allotment-sync`, id in `sync/wrangler.jsonc`). To redeploy from a cloud session: the environment holds a Cloudflare API token for api.cloudflare.com, so run `npx wrangler@4 deploy` in `sync/` with `CLOUDFLARE_API_TOKEN=proxy-injected CLOUDFLARE_ACCOUNT_ID=af0fd80709b208ad437c0c6314891c14 WRANGLER_SEND_METRICS=false`. Will then uses Settings › Sync between devices › Start syncing and scans the QR code on his phone.
+1. **Sync is deployed** (Dec 2026) at `https://allotment-sync.willwaygalloway.workers.dev` (D1 database `allotment-sync`, id in `sync/wrangler.jsonc`). To redeploy from a cloud session: the environment holds a Cloudflare API token for api.cloudflare.com. Get the account id with `CLOUDFLARE_API_TOKEN=proxy-injected npx wrangler@4 whoami` (it's deliberately not written down here, as this file is public), then run `npx wrangler@4 deploy` in `sync/` with `CLOUDFLARE_API_TOKEN=proxy-injected CLOUDFLARE_ACCOUNT_ID=<id> WRANGLER_SEND_METRICS=false`. The owner then uses Settings › Sync between devices › Start syncing and scans the QR code on his phone.
 2. **Looks (live on `main`, Dec 2026):** Settings › Look offers three looks, kept per device in localStorage `allotment-simple:look` (an inline script in `index.html` applies it before first paint): "Potting bench" (default, the `v6`/`v7` blocks in `style.css`), "Seed packet" (`[data-look="seed"]`, Fraunces headings, ink outlines) and "Soil and chalk" (`[data-look="soil"]`, dark, Kalam headings). Motion is in the `v8` block: tab changes slide by direction via the View Transitions API (`turnPage()`), sheets slide up and close with an animation, and all of it is off under reduced motion. Check all three looks after UI changes.
-3. **Live on `main` (Dec 2026):** phone map, Planted beds, standard portions, seed order, gaps to fill, cut-and-come-again salads, harvest log, weekly reminder, green manures. For trying future changes before they go live there's a trial copy (sync switched off, its own blank plan): Worker `allotment-planner-trial` at https://allotment-planner-trial.willwaygalloway.workers.dev. Redeploy from a cloud session with `CLOUDFLARE_API_TOKEN=proxy-injected CLOUDFLARE_ACCOUNT_ID=af0fd80709b208ad437c0c6314891c14 scripts/deploy_trial.sh`. It packs the site into the Worker script (`scripts/build_trial_worker.mjs`) because Pages is now part of Workers, and Workers asset uploads use a one-off token that the environment's proxy replaces (401).
-4. **Will's own crops:** he plans to give his list of crops, sowing dates and real tray numbers. His sheet had 70 HR20 cells, 120 CD60 cells and 38 pots. Enter these through the app (or his plan file), not the code, then report tray clashes and when cells free up.
+3. **Live on `main` (Dec 2026):** phone map, Planted beds, standard portions, seed order, gaps to fill, cut-and-come-again salads, harvest log, weekly reminder, green manures. For trying future changes before they go live there's a trial copy (sync switched off, its own blank plan): Worker `allotment-planner-trial` at https://allotment-planner-trial.willwaygalloway.workers.dev. Redeploy from a cloud session with `CLOUDFLARE_API_TOKEN=proxy-injected CLOUDFLARE_ACCOUNT_ID=<id> scripts/deploy_trial.sh`. It packs the site into the Worker script (`scripts/build_trial_worker.mjs`) because Pages is now part of Workers, and Workers asset uploads use a one-off token that the environment's proxy replaces (401).
+4. **The owner's own crops:** they may give their list of crops, sowing dates and real tray numbers. Enter these through the app (or their plan file), never into the code or these notes, then report tray clashes and when cells free up.

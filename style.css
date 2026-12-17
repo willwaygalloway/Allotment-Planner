@@ -560,3 +560,52 @@ body{background:var(--paper)}
 .log-list li:first-child{border-top:0}
 .log-list li b{margin-left:auto}
 #lg-unit button{min-width:44px}
+
+/* ============ v10: cut flowers, your own crops, quick start, next steps, guide ============ */
+:root{--fam-flowers:#EBA6C8}
+.fam-flowers{background:var(--fam-flowers)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.help-btn{margin-left:auto}
+.help-btn+.gear{margin-left:2px}
+@media (min-width:760px){.help-btn{margin-left:4px}}
+/* welcome: two ways to start */
+.start-opts{display:grid;gap:10px}
+@media (min-width:560px){.start-opts{grid-template-columns:1fr 1fr}}
+.start-opt{appearance:none;text-align:left;display:flex;flex-direction:column;gap:4px;padding:16px;border-radius:14px;border:1px solid var(--rule-2);background:var(--sheet);color:var(--ink);font:inherit;cursor:pointer}
+.start-opt b{font-family:var(--f-display);font-size:20px}
+.start-opt span{font-size:15px;color:var(--ink-2)}
+.start-opt.primary{background:var(--leaf);border-color:var(--leaf);color:var(--leaf-ink)}
+.start-opt.primary span{color:var(--leaf-ink);opacity:.9}
+.start-opt:focus-visible{outline:3px solid var(--frost);outline-offset:2px}
+.qs-n{display:flex;align-items:center;gap:14px}
+.qs-n b{font-family:var(--f-display);font-size:30px;min-width:2ch;text-align:center}
+.qs-n .btn{min-width:52px;font-size:22px}
+/* next steps */
+.steps-card{border-left:5px solid var(--leaf)}
+.step-list{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.step-list li{display:flex;gap:10px;align-items:center;min-height:38px}
+.step-list .tick{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--rule-2);display:grid;place-items:center;font-size:14px;font-weight:700;color:var(--leaf-ink)}
+.step-list li.done .tick{background:var(--leaf);border-color:var(--leaf)}
+.step-list li.done .linkish{color:var(--ink-3);text-decoration:line-through;font-weight:400}
+.step-list .linkish{text-align:left}
+/* the guide */
+.guide-steps{margin:0;padding-left:1.4em;display:grid;gap:14px}
+.guide-steps li::marker{font-family:var(--f-display);font-weight:800;color:var(--leaf)}
+.guide-steps p{margin-top:2px;max-width:65ch}
+.guide-sec summary{list-style:none;cursor:pointer}
+.guide-sec summary::-webkit-details-marker{display:none}
+.guide-sec summary h3::after{content:"+";float:right;color:var(--ink-3);font-weight:400}
+.guide-sec[open] summary h3::after{content:"−"}
+.guide-sec p{margin-top:10px;max-width:68ch}
+/* own crops from a seed packet */
+.own-add{margin-top:18px;padding:14px;border:1px dashed var(--rule-2);border-radius:12px;display:grid;gap:8px;justify-items:start}
+.mgrid{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin-top:6px}
+@media (max-width:520px){.mgrid{grid-template-columns:repeat(6,1fr)}}
+.mchip{appearance:none;min-height:40px;border:1px solid var(--rule-2);border-radius:8px;background:var(--sheet);color:var(--ink);font:inherit;font-size:14px;font-weight:700;cursor:pointer;padding:0}
+.mchip[aria-pressed="true"]{background:var(--leaf);border-color:var(--leaf);color:var(--leaf-ink)}
+.mchip:focus-visible{outline:3px solid var(--frost);outline-offset:1px}
+.so-new{margin-top:8px}
+.chip-num{width:84px;min-height:42px;border-radius:999px;text-align:center}
+.step-list .linkish{text-decoration:none;font-weight:700;color:var(--ink)}
+.step-list .linkish:hover{text-decoration:underline;color:var(--leaf)}
+.step-list li:not(.done) .linkish::after{content:" ›";color:var(--leaf)}

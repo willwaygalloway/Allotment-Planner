@@ -149,13 +149,46 @@ const GM_CROPS = [
    huw:H([8,9,10,11],[],null,[2,3,4]), tip:"The hardiest winter cover, with deep roots that open up the soil. It’s tough to cut: do it four weeks before planting and cover with compost or cardboard."}
 ];
 CROPS.push.apply(CROPS, GM_CROPS);
+/* ---------- cut flowers ----------
+   Annuals, bulbs and tubers that are easy to grow for cutting on an allotment. General UK guidance
+   (RHS, Sarah Raven-style cutting gardens), not from Huw's list; the same fields are used, with
+   huw.har = the months it flowers, th = weeks from planting out (or sowing in place) to the first
+   flowers, hw = weeks it keeps flowering if you keep cutting. "start" replaces the usual sowing words. */
+const FLOWER_CROPS = [
+  {id:"fl-sweetpea", name:"Sweet peas", fam:"flowers", how:"module", sp:20, th:10, hw:10,
+   huw:H([1,2,3,4],[1,2,3],[6,8],[6,7,8,9]), tip:"Sow in deep modules or root trainers. Pinch out the tip at three or four pairs of leaves, grow up a 2 m frame, and pick every couple of days or they stop flowering.", stems:"5–8 stems a plant a week at the peak"},
+  {id:"fl-cosmos", name:"Cosmos", fam:"flowers", how:"module", sp:40, th:8, hw:14, tender:true,
+   huw:H([3,4,5],[3,4],[6,8],[7,8,9,10]), tip:"Frost-tender: plant out after your last frost. Pinch out the tip for bushier plants with more stems. Flowers until the first frost if you keep cutting.", stems:"5–10 stems a plant a week"},
+  {id:"fl-zinnia", name:"Zinnias", fam:"flowers", how:"module", sp:25, th:8, hw:10, tender:true,
+   huw:H([4,5],[4],[4,6],[7,8,9]), tip:"Need warmth: sow in late April or May and plant out once nights are warm. Cut them when the stem below the flower is stiff.", stems:"3–5 stems a plant a week"},
+  {id:"fl-sunflower", name:"Sunflowers", fam:"flowers", how:"module", sp:30, th:10, hw:4, tender:true, succ:3, sowings:3,
+   huw:H([4,5,6],[4],[3,4],[7,8,9]), tip:"Grow branching or pollen-free varieties for cutting. Single-stem kinds give one flower each, so sow a few every three weeks.", stems:"1 stem a plant (single-stem) or 5–10 (branching)"},
+  {id:"fl-cornflower", name:"Cornflowers", fam:"flowers", how:"module", sp:25, th:9, hw:8, succ:4, sowings:2,
+   huw:H([3,4,5,9],[],[4,5],[6,7,8]), tip:"Hardy and easy. A September sowing overwinters and flowers from May; spring sowings follow on.", stems:"plenty of small stems"},
+  {id:"fl-calendula", name:"Calendula (pot marigold)", fam:"flowers", how:"direct", sp:30, th:8, hw:12,
+   huw:H([3,4,5,6],[],null,[6,7,8,9,10]), tip:"Sow straight in the ground. Hardy and quick, the petals are edible, and it draws in hoverflies that eat aphids.", stems:"plenty all summer"},
+  {id:"fl-ammi", name:"Ammi (bishop’s flower)", fam:"flowers", how:"module", sp:30, th:10, hw:8,
+   huw:H([3,4,9],[3],[5,6],[6,7,8]), tip:"White lacy flowers that go with everything. Hardy: a September sowing gives stronger plants. Stake them, as they grow tall.", stems:"lots of stems a plant"},
+  {id:"fl-snapdragon", name:"Snapdragons (antirrhinum)", fam:"flowers", how:"module", sp:25, th:8, hw:12,
+   huw:H([2,3,4],[2,3,4],[8,10],[6,7,8,9]), tip:"Tiny seed: sprinkle on the surface and don’t cover. Pinch out the tip for more stems.", stems:"3–6 stems a plant a week"},
+  {id:"fl-dahlia", name:"Dahlias (tubers)", fam:"flowers", how:"pot", sp:60, th:8, hw:14, tender:true, start:"Pot up dahlia tubers",
+   huw:H([3,4],[3,4],[6,8],[7,8,9,10]), tip:"Start tubers in pots under cover in spring and plant out after the last frost. Lift and store them in winter, or mulch deeply where winters are mild.", stems:"10–20 stems a plant over the season"},
+  {id:"fl-nigella", name:"Nigella (love-in-a-mist)", fam:"flowers", how:"direct", sp:20, th:10, hw:6, succ:4, sowings:2,
+   huw:H([3,4,5,9],[],null,[6,7,8]), tip:"Sow where it’s to flower: it hates being moved. The seed heads are good for drying too.", stems:"a few stems a plant"},
+  {id:"fl-scabious", name:"Scabious", fam:"flowers", how:"module", sp:30, th:8, hw:12,
+   huw:H([3,4],[3],[6,8],[7,8,9]), tip:"Bees love it. Cut often and it keeps flowering into autumn.", stems:"5–10 stems a plant a week"},
+  {id:"fl-tulip", name:"Tulips (bulbs)", fam:"flowers", how:"sets", sp:10, th:22, hw:3, start:"Plant tulip bulbs",
+   huw:H([11,12],[],null,[4,5]), tip:"Plant bulbs 15 cm deep in November or December. For cutting, treat them as one-offs and lift the bed for summer crops.", stems:"1 stem a bulb"}
+];
+FLOWER_CROPS.forEach(c => { c.flower = true; });
+CROPS.push.apply(CROPS, FLOWER_CROPS);
 /* ---------- how easy, how much, how often ----------
    level: "easy" = staples and easy to grow, "try" = a bit more care, "skill" = needs warmth, space,
    a long season or pest protection. Based on Which? Gardening's easiest veg (lettuce, beans,
    courgettes, tomatoes, potatoes), the RHS's note that cabbages are slow and space-hungry, and
    Real Seeds' growing notes.
    eat: [portion g per meal for a two-person household, meals a week, weeks a year you'd eat it,
-         yield kg per m²]. Where Will's 2026 "How much food" sheet has a figure it is used here.
+         yield kg per m²]. Where the owner's 2026 "How much food" sheet has a figure it is used here.
    keep: months it stores (0 = eat fresh). succ / sowings: weeks between repeat sowings and the
    most sowings worth planning, following Charles Dowding and the RHS on successional sowing. */
 const GUIDE = {
@@ -183,6 +216,7 @@ const GUIDE = {
   "cabbage-spring":{level:"skill", eat:[400,1,8,4], keep:0}, "cabbage-summer":{level:"skill", eat:[400,1,10,4], keep:0}, "cabbage-winter":{level:"skill", eat:[400,1,14,4], keep:0},
   "sprouts":{level:"skill", eat:[250,1,12,1.5], keep:0}, "psb-summer":{level:"skill", eat:[250,1,8,1], keep:0}, "psb-early":{level:"skill", eat:[250,1,8,1], keep:0},
   "napa":{level:"skill", eat:[400,1,6,3], keep:0},
+  "fl-sweetpea":{level:"flowers", eat:[0,0,0,2], keep:0}, "fl-cosmos":{level:"flowers", eat:[0,0,0,2], keep:0}, "fl-zinnia":{level:"flowers", eat:[0,0,0,2], keep:0}, "fl-sunflower":{level:"flowers", eat:[0,0,0,2], keep:0, succ:3, sowings:3}, "fl-cornflower":{level:"flowers", eat:[0,0,0,2], keep:0, succ:4, sowings:2}, "fl-calendula":{level:"flowers", eat:[0,0,0,2], keep:0}, "fl-ammi":{level:"flowers", eat:[0,0,0,2], keep:0}, "fl-snapdragon":{level:"flowers", eat:[0,0,0,2], keep:0}, "fl-dahlia":{level:"flowers", eat:[0,0,0,2], keep:0}, "fl-nigella":{level:"flowers", eat:[0,0,0,2], keep:0, succ:4, sowings:2}, "fl-scabious":{level:"flowers", eat:[0,0,0,2], keep:0}, "fl-tulip":{level:"flowers", eat:[0,0,0,2], keep:0},
   "gm-mustard":{level:"gm", eat:[0,0,0,1], keep:0}, "gm-phacelia":{level:"gm", eat:[0,0,0,1], keep:0}, "gm-buckwheat":{level:"gm", eat:[0,0,0,1], keep:0}, "gm-clover":{level:"gm", eat:[0,0,0,1], keep:0}, "gm-tares":{level:"gm", eat:[0,0,0,1], keep:0}, "gm-fieldbeans":{level:"gm", eat:[0,0,0,1], keep:0}, "gm-rye":{level:"gm", eat:[0,0,0,1], keep:0}, "oca":{level:"skill", eat:[300,1,8,2], keep:3}, "salsify":{level:"skill", eat:[200,1,10,2], keep:0}
 };
 /* Dowding's second crops: what follows well when a crop is cleared */
@@ -191,7 +225,7 @@ const FOLLOWS = {"potato-early":["leeks","lettuce","beetroot"], "potato-second":
 const TIMING = {"lettuce":"Dowding finds spring and early-summer sowings do best; late-summer sowings are prone to mildew.", "spinach":"Spring sowings bolt in summer. A late-August sowing gives leaves through autumn and winter (Dowding).", "fennel":"A late-July sowing makes better bulbs than spring sowings, which tend to bolt (Dowding).", "peas":"Spring sowings crop best; summer sowings tend to mildew (Dowding).", "bean-broad":"Best sown in spring, or in late autumn to overwinter.", "spring-onion":"Spring sowings do best (Dowding).", "chicory":"Sow in late summer for autumn and winter leaves.", "rocket":"Late-summer sowings last longest; spring ones flower fast."};
 CROPS.forEach(c => { const g = GUIDE[c.id] || {level:"try", eat:[200,1,10,2], keep:0}; c.level = g.level; c.eat = g.eat; c.keep = g.keep; if(g.succ){ c.succ = g.succ; c.sowings = g.sowings; } else if(c.succ){ c.sowings = 3; } c.follows = FOLLOWS[c.id] || []; c.timing = TIMING[c.id] || ""; });
 const LEVELS = [["easy", "Staples & easy to grow", "Start here. Reliable crops that forgive a few mistakes."], ["try", "Worth a try", "A bit more care: steady watering, thinning, or a pest to watch for."], ["skill", "For when you’re confident", "Need warmth, a long season, lots of space or netting against pests."]];
-const FAMILIES = {potatoes:"Potatoes", legumes:"Peas & beans", brassicas:"Cabbage family", roots:"Roots", alliums:"Onion family", solanaceae:"Tomato family", cucurbits:"Squash family", salads:"Salads & leaves", herbs:"Herbs", other:"Other"};
+const FAMILIES = {potatoes:"Potatoes", legumes:"Peas & beans", brassicas:"Cabbage family", roots:"Roots", alliums:"Onion family", solanaceae:"Tomato family", cucurbits:"Squash family", salads:"Salads & leaves", herbs:"Herbs", flowers:"Cut flowers", other:"Other"};
 const POPULAR = ["lettuce","radish","beetroot","carrots","bean-bush","bean-runner","peas","courgettes","tomatoes","potato-early","onions-sets","garlic","kale","spinach","leeks","chard"];
 /* How each crop is eaten. [harvest style, what one portion looks like (for two people), weeks of fresh eating, ways to make it last [label, extra months]]
    Harvest style: "pick" = picked little and often over weeks; "bulk" = harvested in one go and stored; "ground" = stays in the ground and is lifted as needed, often into winter.
@@ -256,10 +290,10 @@ const FOOD = {
   "turnips":["pick", "3 small turnips", 10, [["Store somewhere cool", 2]]]
 };
 /* sun: "full" crops sulk in shade; "shade" crops cope with part shade and like it in midsummer */
-const SUN_FULL = ["aubergine","basil","bean-bush","bean-climbing","bean-runner","courgettes","cucumbers","peppers","squash-summer","squash-winter","sweetcorn","tomatoes","onions-seed","onions-sets","garlic","shallots","oca"];
+const SUN_FULL = ["fl-sweetpea","fl-cosmos","fl-zinnia","fl-sunflower","fl-dahlia","fl-snapdragon","fl-scabious","fl-calendula","aubergine","basil","bean-bush","bean-climbing","bean-runner","courgettes","cucumbers","peppers","squash-summer","squash-winter","sweetcorn","tomatoes","onions-seed","onions-sets","garlic","shallots","oca"];
 const SUN_SHADE = ["lettuce","spinach","chard","rocket","mustards","pak-choi","parsley","coriander","kale","chicory","radish","beetroot","peas"];
 /* Leafy crops you can grow as cut-and-come-again leaves: sown thickly (about 100 plants a m², as on
-   Will's 2026 sheet), cut 3–5 cm above the base every 2–3 weeks so they regrow. true = the usual way to grow it. */
+   the owner's 2026 sheet), cut 3–5 cm above the base every 2–3 weeks so they regrow. true = the usual way to grow it. */
 const CUT_LEAF = {"lettuce":false, "rocket":true, "mustards":true, "spinach":false, "chard":false, "pak-choi":false};
 /* Standard portion for one adult, in grams. 80 g is the NHS "one of your 5 a day" portion of veg
    (3 heaped tablespoons, or a cereal bowl of salad). Potatoes don't count towards 5 a day; a main-meal

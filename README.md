@@ -4,7 +4,7 @@ A simple, free planner for an allotment or veg beds. It tells you when to sow, p
 
 - Sowing and harvest months come from **Huw Richards' Master Vegetable Sowing List** and the **Real Seeds sowing calendar**. They shift earlier or later with the user's frost dates.
 - Variety suggestions come from the **[Real Seeds catalogue](https://realseeds.co.uk/)**. GitHub refreshes the list every Monday.
-- There are no accounts and no server. Each person's plan is saved in their own browser. They can save it as a file to move it between devices.
+- There are no accounts. Each person's plan is saved in their own browser, and they can save it as a file. If they switch on *Sync between devices*, a copy is kept on the site owner's small Cloudflare service, filed under a scrambled version of a private code that only their devices know.
 
 ## Put it on GitHub Pages (about 5 minutes)
 

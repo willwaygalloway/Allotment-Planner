@@ -7,7 +7,7 @@ const {chromium, devices} = require("playwright"); const OUT = __dirname + "/sho
     await page.clock.install({time:new Date("2026-12-10T10:00:00")});
     await page.goto("http://localhost:8766/"); await page.waitForTimeout(400);
     const shot = async (n, full) => { await page.waitForTimeout(150); await page.screenshot({path:OUT + "/c-" + label + "-" + n + ".png", fullPage:!!full}); };
-    await page.click("text=Set up my plot"); await page.click("text=Midlands & East of England");
+    await page.click('[data-act="setup"][data-step="1"]'); await page.click("text=Midlands & East of England");
     await shot("1stage"); await page.click('[data-act="stage"][data-n="1"]');
     await page.click('[data-act="sec-add"]');
     await page.click('[data-act="sec-prep"][data-i="5"] >> nth=0');

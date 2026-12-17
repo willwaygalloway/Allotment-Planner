@@ -55,6 +55,7 @@ function blank(){ const y = planYear(); return {app:APP, v:2, name:"My plot", re
 /* older plans: put beds in a section, turn "whole bed" into a run of parts */
 function upgrade(d){
   if(!d) return d;
+  d.custom = d.custom || []; registerOwn(d.custom);
   d.sections = d.sections || []; d.people = d.people || 2;
   if(!d.sections.length && d.beds.length) d.sections.push({id:"s1", name:"Section 1"});
   d.beds.forEach(b => { if(!b.section || !d.sections.some(s => s.id === b.section)) b.section = d.sections[0].id; });
@@ -135,10 +136,13 @@ const isCut = (c, a) => c.id in CUT_LEAF && (a && a.cut != null ? !!a.cut : CUT_
 function density(c, a){ if(isCut(c, a)) return 100; const row = c.sp >= 25 ? c.sp : 30; return 1e4 / (c.sp * row); }
 const multiOf = id => isCut(CROP[id], amtOf(id)) ? 4 : MULTI[id];
 const stdPortion = c => Math.max(5, Math.round(c.std * (P.people || 2) / 5) * 5);
-function defaultAmount(c){ return {pw:c.eat[1], por:stdPortion(c), use:c.keep && c.uses.length ? 1 : 0}; }
+function defaultAmount(c){ if(c.flower) return {pw:1, n:10, por:0, use:0}; return {pw:c.eat[1], por:stdPortion(c), use:c.keep && c.uses.length ? 1 : 0}; }
+/* the crop chooser's groups: easiest veg first, then cut flowers, then crops you added from a seed packet */
+const GROUPS = () => LEVELS.concat([["flowers", "Cut flowers", "For the vase: annuals, bulbs and tubers that flower all the more for being cut."]], CROPS.some(c => c.level === "own") ? [["own", "Your own crops", "Added from a seed packet."]] : []);
 function weeksOf(c, a){ if(a.use == null && a.weeks) return a.weeks; const u = a.use > 0 ? c.uses[a.use - 1] : null; return Math.min(52, c.fresh + (u ? Math.round(u[1] * 4.33) : 0)); }
 /* kg wanted, the space it needs, and how many sowings to spread it over */
 function amountPlan(c, a){
+  if(c.flower){ const n = a.n || 10, sowings = c.succ ? clamp(c.sowings || 2, 1, 4) : 1, area = n / density(c, a); return {weeks:c.hw, kg:0, area, each:area / sowings, sowings, plants:Math.max(1, Math.round(n / sowings))}; }
   const weeks = weeksOf(c, a), kg = a.por * a.pw * weeks / 1000 * BUFFER, y = a.yield || c.eat[3] || 2;
   let sowings = 1;
   if(c.succ) sowings = clamp(Math.ceil(Math.min(weeks, c.fresh) / Math.max(1, c.hw)), 1, c.sowings || 3);
@@ -188,6 +192,7 @@ const readyArea = () => P.beds.filter(b => prepOf(b) >= 3).reduce((a, b) => a + 
 function issuesOf(id){ const seen = new Set(), out = []; P.plants.filter(p => p.crop === id).forEach(p => { if(!bedById(p.bed)){ const t = "A sowing (" + fmt(datesOf(p).sow) + ") has no space yet"; if(!seen.has(t)){ seen.add(t); out.push(["bad", t]); } } checks(p).forEach(x => { const t = x[1].replace(/ before \d+ \w+$/, ""); if(!seen.has(t)){ seen.add(t); out.push([x[0], t]); } }); }); return out; }
 
 function amountControls(c, a){
+  if(c.flower){ const n = a.pw ? a.n || 10 : 0; return '<div class="amount"><div><span class="small muted">How many plants</span><div class="chips">' + [0, 5, 10, 20, 40].map(v => '<button class="chip" data-act="amt" data-crop="' + c.id + '" data-k="' + (v ? "n" : "pw") + '" data-v="' + v + '" aria-pressed="' + (n === v) + '">' + (v || "None") + "</button>").join("") + '<input type="number" min="1" class="chip-num" data-fn="' + c.id + '" value="' + (n && ![5, 10, 20, 40].includes(n) ? n : "") + '" placeholder="Other" aria-label="Another number of plants"></div></div>' + (c.stems ? '<p class="small muted">Roughly ' + esc(c.stems) + ".</p>" : "") + "</div>"; }
   const chip = (k, v, label) => '<button class="chip" data-act="amt" data-crop="' + c.id + '" data-k="' + k + '" data-v="' + v + '" aria-pressed="' + (a[k] === v) + '">' + label + "</button>";
   const useOpts = [[0, "Eat it fresh <small>" + c.fresh + " wks</small>"]].concat(c.uses.map((u, i) => [i + 1, esc(u[0]) + " <small>+" + u[1] + " months</small>"]));
   return '<div class="amount"><div class="por"><label class="small muted" for="por-' + c.id + '">One portion</label><span><input type="number" min="5" step="10" id="por-' + c.id + '" data-por="' + c.id + '" value="' + a.por + '"> g</span><span class="small">' + (a.por === stdPortion(c) ? "standard portion: " + c.std + " g a person" : '<button class="linkish" data-act="por-std" data-crop="' + c.id + '">Use the standard ' + stdPortion(c) + " g</button>") + (c.portion ? '<span class="muted"> · for two, roughly ' + esc(c.portion.replace(/^about /, "")) + "</span>" : "") + "</span></div>" +
@@ -206,13 +211,14 @@ function myYield(id){
   return g >= 300 && area > 0 ? {kgm2:r1(g / 1000 / area), g, area} : null;
 }
 function harvestLine(c, w){
+  if(c.flower) return "";
   const yr = P.year, got = logsOf(c.id, yr).reduce((a, h) => a + h.g, 0), r = amountPlan(c, w.amt), my = myYield(c.id);
   if(!got && !my && !w.amt.yield) return '<p class="small cc-log"><button class="linkish" data-act="log" data-crop="' + c.id + '">Log a harvest</button></p>';
   return '<p class="small cc-log">' + (got ? "Picked so far in " + yr + ": <b>" + kgTxt(got) + "</b>" + (w.amt.pw ? " of about " + r1(r.kg) + " kg planned" : "") + ". " : "") + '<button class="linkish" data-act="log" data-crop="' + c.id + '">Log a harvest</button>' +
     (w.amt.yield ? '<br>Planning with your own yield, ' + w.amt.yield + " kg a m² (the guide says " + c.eat[3] + '). <button class="linkish" data-act="yield-guide" data-crop="' + c.id + '">Use the guide’s</button>' : my && Math.abs(my.kgm2 - c.eat[3]) / c.eat[3] > 0.15 ? '<br>Your ' + esc(c.name.toLowerCase()) + " gave " + my.kgm2 + " kg a m² (" + kgTxt(my.g) + " from " + r1(my.area) + " m²); the guide says " + c.eat[3] + '. <button class="linkish" data-act="yield-mine" data-crop="' + c.id + '" data-y="' + my.kgm2 + '">Plan with mine</button>' : "") + "</p>";
 }
 function logSheet(cropId, plantId){
-  const ids = Array.from(new Set((P.wants || []).map(w => w.crop).concat(P.plants.map(p => p.crop)))).filter(id => CROP[id] && !CROP[id].gm).sort((a, b) => CROP[a].name.localeCompare(CROP[b].name));
+  const ids = Array.from(new Set((P.wants || []).map(w => w.crop).concat(P.plants.map(p => p.crop)))).filter(id => CROP[id] && !CROP[id].gm && !CROP[id].flower).sort((a, b) => CROP[a].name.localeCompare(CROP[b].name));
   ED = {type:"log", crop:cropId || ids[0] || "", plant:plantId || "", unit:"g"};
   sheet("Log a harvest",
     '<p class="small muted" style="margin-bottom:12px">Weigh what you pick, even roughly. Over a season the planner learns how much your plot really gives, and plans next year with your own figures.</p>' +
@@ -236,9 +242,73 @@ function logSave(more){
   if(more){ $("#lg-amt").value = ""; $("#lg-amt").focus(); logPlants(); } else closeSheet();
 }
 
+/* ---------- your own crops: typed in from the back of a seed packet ---------- */
+/* turn packet months into the same shape as the guide's crops */
+const mDiff = (a, b) => ((b - a) % 12 + 12) % 12;
+function buildOwn(d){
+  const indoor = d.indoor || [], outdoor = d.outdoor || [], plant = d.plant || [], har = d.har || [], first = ms => ms.length ? monthSpanFirst(ms) : null;
+  const sow = Array.from(new Set(indoor.concat(outdoor))).sort((a, b) => a - b);
+  const fi = first(indoor), fp = first(plant), fo = first(outdoor), fh = first(har);
+  const tp = indoor.length ? Math.max(3, Math.round((fp ? mDiff(fi, fp) || 1 : 1.3) * 4.33)) : 0;
+  const start = indoor.length ? (fp || ((fi + Math.round(tp / 4.33) - 1) % 12) + 1) : fo;
+  const th = fh && start ? Math.max(3, Math.round((mDiff(start, fh) || 1) * 4.33)) : 8;
+  const hw = Math.max(2, Math.round(Math.max(1, har.length) * 4.33));
+  const kind = d.kind || "veg", fam = kind === "flower" ? "flowers" : kind === "herb" ? "herbs" : (d.fam || "other");
+  const c = {id:d.id, name:d.name, fam, how:indoor.length ? "module" : "direct", sp:+d.sp || 30, th, hw, tender:!!d.tender, own:true, flower:kind === "flower",
+    huw:{sow, cov:indoor.filter(m => !outdoor.includes(m)), tp:indoor.length ? [tp, tp] : null, har, harCov:[]},
+    tip:"Your own crop, from the seed packet" + (d.note ? ": " + d.note : "."), level:"own", eat:[80, 1, hw, kind === "flower" ? 2 : 2], keep:0, follows:[], timing:"",
+    style:"pick", portion:"", fresh:hw, uses:[], std:80, sun:"any"};
+  return c;
+}
+/* the first month of a run that may wrap round the new year */
+function monthSpanFirst(ms){ const o = Array.from(new Set(ms)).sort((a, b) => a - b); if(o.length >= 12) return 1; let gap = -1, at = 0; o.forEach((m, i) => { const g = (o[(i + 1) % o.length] - m + 12) % 12; if(g > gap){ gap = g; at = (i + 1) % o.length; } }); return o[at]; }
+function registerOwn(list){ (list || []).forEach(d => { const c = buildOwn(d), i = CROPS.findIndex(x => x.id === c.id); if(i >= 0) CROPS[i] = c; else CROPS.push(c); CROP[c.id] = c; }); }
+const KINDS = [["veg", "Vegetable"], ["flower", "Cut flower"], ["herb", "Herb"]];
+function packetSheet(opts){
+  opts = opts || {}; const d0 = opts.id ? (P.custom || []).find(x => x.id === opts.id) : null;
+  const d = d0 ? JSON.parse(JSON.stringify(d0)) : {id:"", kind:opts.kind || "veg", name:opts.name || "", variety:opts.variety || "", indoor:[], outdoor:[], plant:[], har:[], sp:"", tender:false, seeds:opts.seeds || ""};
+  ED = {type:"packet", d, back:opts.back || null};
+  const months = f => '<div class="mgrid" role="group">' + MON.map((m, i) => '<button class="mchip" data-act="pk-m" data-f="' + f + '" data-m="' + (i + 1) + '" aria-pressed="' + d[f].includes(i + 1) + '" aria-label="' + MONTH[i] + '">' + m + "</button>").join("") + "</div>";
+  sheet(d0 ? "Packet details: " + d.name : "Add a crop from its seed packet",
+    '<p class="small muted" style="margin-bottom:12px">Copy what’s on the back of the packet. Tap the months for each line; leave a line blank if the packet doesn’t mention it.</p>' +
+    '<div class="field"><span class="label">What is it?</span><div class="chips" style="margin-top:6px">' + KINDS.map(k => '<button class="chip" data-act="pk-kind" data-k="' + k[0] + '" aria-pressed="' + (d.kind === k[0]) + '">' + k[1] + "</button>").join("") + "</div></div>" +
+    '<div class="grid2"><div class="field"><label for="pk-name">Name</label><input type="text" id="pk-name" value="' + esc(d.name) + '" placeholder="e.g. Shallots from seed"></div><div class="field"><label for="pk-var">Variety</label><input type="text" id="pk-var" value="' + esc(d.variety) + '" placeholder="e.g. Zebrune"></div></div>' +
+    '<div class="field"><span class="label">Sow indoors <span class="muted small">(or under cover)</span></span>' + months("indoor") + "</div>" +
+    '<div class="field"><span class="label">Sow outdoors <span class="muted small">(straight in the ground)</span></span>' + months("outdoor") + "</div>" +
+    '<div class="field"><span class="label">Plant out</span>' + months("plant") + "</div>" +
+    '<div class="field"><span class="label" id="pk-har-l">' + (d.kind === "flower" ? "Flowers" : "Harvest") + "</span>" + months("har") + "</div>" +
+    '<div class="grid2"><div class="field"><label for="pk-sp">Space between plants (cm)</label><input type="number" id="pk-sp" min="2" value="' + esc(d.sp) + '" placeholder="e.g. 20"></div><div class="field"><label for="pk-seeds">Seeds in the packet</label><input type="number" id="pk-seeds" min="0" value="' + esc(d.seeds) + '" placeholder="if it says"></div></div>' +
+    '<label class="small" style="display:flex;gap:8px;align-items:center;margin:4px 0 12px"><input type="checkbox" id="pk-tender"' + (d.tender ? " checked" : "") + "> Frost-tender: the packet says plant out after the last frost</label>" +
+    '<div id="pk-sum"></div>',
+    '<button class="btn" data-act="pk-cancel">' + (opts.back ? "Back to my order" : "Cancel") + '</button><span style="flex:1"></span><button class="btn primary" data-act="pk-save">' + (d0 ? "Save" : "Add this crop") + "</button>", true);
+  pkSum();
+}
+function readPacket(){ const d = ED.d; d.name = $("#pk-name").value.trim(); d.variety = $("#pk-var").value.trim(); d.sp = Math.round(+$("#pk-sp").value || 0) || ""; d.seeds = Math.round(+$("#pk-seeds").value || 0) || ""; d.tender = $("#pk-tender").checked; return d; }
+function pkSum(){
+  const d = readPacket(), el = $("#pk-sum"); if(!el) return;
+  const sowMs = d.indoor.concat(d.outdoor);
+  if(!sowMs.length || !d.har.length){ el.innerHTML = '<p class="small muted">Tap at least one sowing month and one ' + (d.kind === "flower" ? "flowering" : "harvest") + " month.</p>"; return; }
+  const c = buildOwn(Object.assign({}, d, {id:"preview"})), firstSow = monthSpanFirst(sowMs);
+  el.innerHTML = '<p class="note small">' + (d.indoor.length ? "Sow indoors " + monthSpan(d.indoor) + (d.plant.length ? ", plant out " + monthSpan(d.plant) : ", plant out about " + c.huw.tp[0] + " weeks later") : "") + (d.indoor.length && d.outdoor.length ? "; or s" : d.outdoor.length ? "S" : "") + (d.outdoor.length ? "ow outdoors " + monthSpan(d.outdoor) : "") + ". " + (d.kind === "flower" ? "Flowers " : "Ready ") + monthSpan(d.har) + ": about " + Math.round(((c.huw.tp ? c.huw.tp[0] : 0) + c.th)) + " weeks from sowing" + (d.tender ? ", once the frosts are over" : "") + ".</p>";
+}
+function savePacket(){
+  const d = readPacket();
+  if(!d.name){ $("#pk-name").focus(); toast("Give it a name"); return; }
+  if(!(d.indoor.length || d.outdoor.length) || !d.har.length){ toast("Tap at least one sowing month and one " + (d.kind === "flower" ? "flowering" : "harvest") + " month"); return; }
+  const isNew = !d.id; if(isNew) d.id = "own-" + uid("").slice(-8);
+  const back = ED.back;
+  change(() => {
+    P.custom = P.custom || []; const i = P.custom.findIndex(x => x.id === d.id); if(i >= 0) P.custom[i] = d; else P.custom.push(d);
+    registerOwn([d]);
+    if(!back){ const w = ensureWant(d.id, d.variety); if(isNew && d.seeds) w.seeds = +d.seeds; if(P.beds.length) replanCrop(d.id); }
+  }, isNew ? d.name + " added to your crops" : "Packet details saved");
+  if(back){ const r = back.rows[back.row]; r.crop = d.id; r.variety = r.variety || d.variety; if(!r.seeds && d.seeds) r.seeds = +d.seeds; r.use = true; orderSheet(back.rows); return; }
+  closeSheet(); view = "crops"; render();
+}
+
 /* ---------- seeds: how many to sow, and what you've got ---------- */
 /* direct sowings are thinned, so sow about twice what you need; in modules allow a third extra for failures; sets, cloves and tubers almost all grow */
-const seedWord = c => /^potato/.test(c.id) ? ["seed potato", "seed potatoes"] : c.id === "garlic" ? ["clove", "cloves"] : c.id === "oca" ? ["tuber", "tubers"] : c.how === "sets" ? ["set", "sets"] : ["seed", "seeds"];
+const seedWord = c => c.id === "fl-tulip" ? ["bulb", "bulbs"] : c.id === "fl-dahlia" ? ["tuber", "tubers"] : /^potato/.test(c.id) ? ["seed potato", "seed potatoes"] : c.id === "garlic" ? ["clove", "cloves"] : c.id === "oca" ? ["tuber", "tubers"] : c.how === "sets" ? ["set", "sets"] : ["seed", "seeds"];
 function seedsFor(c, r){ const plants = r.plants * r.sowings; const f = c.how === "sets" ? 1.1 : c.how === "direct" ? 2 : 1.3; return {plants, seeds:Math.ceil(plants * f)}; }
 const packetSeeds = v => { const m = /(\d[\d,]*)/.exec((v && v.seeds) || ""); return m ? +m[1].replace(/,/g, "") : 0; };
 function seedLine(c, w, r){
@@ -264,17 +334,18 @@ function readOrderLine(line){
   const variety = cm ? nt.replace(cm.word, " ").replace(/\b(seeds?|organic|packet|pkt|variety|f1|mixed)\b/g, " ").replace(/\s+/g, " ").trim().replace(/\b\w/g, ch => ch.toUpperCase()) : "";
   return {line:raw, crop:cm ? cm.id : "", variety:variety.length > 1 && variety.length < 40 ? variety : "", seeds:seeds * qty, sure:!!cm};
 }
-function orderSheet(){
-  ED = {type:"order", rows:null};
+function orderSheet(rows){
+  ED = {type:"order", rows:rows || null};
   sheet("Add your seed order",
     '<p style="margin-bottom:10px">Paste your seed order, one item to a line: from the order email, the shop’s website, or typed out like <i>Lettuce Little Gem 500 seeds</i>. The planner matches each line to a crop and variety and works out whether you’ve got enough seed.</p>' +
     '<div class="field"><label for="so-text">Your order</label><textarea id="so-text" rows="8" placeholder="Little Gem Lettuce&#10;Boltardy beetroot, 200 seeds&#10;Garlic Germidour x 2"></textarea></div>' +
     '<div id="so-rows"></div>',
     '<button class="btn" data-act="so-read">Read my list</button><span style="flex:1"></span><button class="btn primary" data-act="so-add" disabled>Add to my crops</button>', true);
+  if(rows){ $("#so-text").value = rows.map(r => r.line).join("\n"); orderRows(); }
 }
 function orderRows(){
   const crops = CROPS.slice().sort((a, b) => a.name.localeCompare(b.name));
-  $("#so-rows").innerHTML = ED.rows.length ? '<p class="label" style="margin:6px 0 8px">Check these before adding</p><div class="so-list">' + ED.rows.map((r, i) => '<div class="so-row' + (r.crop ? "" : " unmatched") + '" data-row="' + i + '"><label class="so-use"><input type="checkbox" data-sorow="use"' + (r.crop ? " checked" : "") + ' aria-label="Add this line"></label><div class="so-main"><span class="small muted so-line">' + esc(r.line) + '</span><div class="so-fields"><select data-sorow="crop" aria-label="Crop"><option value="">Not a crop / skip</option>' + crops.map(c => '<option value="' + c.id + '"' + (r.crop === c.id ? " selected" : "") + ">" + esc(c.name) + "</option>").join("") + '</select><input type="text" data-sorow="variety" value="' + esc(r.variety) + '" placeholder="Variety" aria-label="Variety"><input type="number" min="0" data-sorow="seeds" value="' + (r.seeds || "") + '" placeholder="Seeds" aria-label="How many seeds"></div></div></div>').join("") + "</div>" : '<p class="muted">Nothing to read yet: paste your order above.</p>';
+  $("#so-rows").innerHTML = ED.rows.length ? '<p class="label" style="margin:6px 0 8px">Check these before adding</p><div class="so-list">' + ED.rows.map((r, i) => '<div class="so-row' + (r.crop ? "" : " unmatched") + '" data-row="' + i + '"><label class="so-use"><input type="checkbox" data-sorow="use"' + (r.crop ? " checked" : "") + ' aria-label="Add this line"></label><div class="so-main"><span class="small muted so-line">' + esc(r.line) + '</span><div class="so-fields"><select data-sorow="crop" aria-label="Crop"><option value="">Skip this line</option>' + crops.map(c => '<option value="' + c.id + '"' + (r.crop === c.id ? " selected" : "") + ">" + esc(c.name) + "</option>").join("") + '</select><input type="text" data-sorow="variety" value="' + esc(r.variety) + '" placeholder="Variety" aria-label="Variety"><input type="number" min="0" data-sorow="seeds" value="' + (r.seeds || "") + '" placeholder="Seeds" aria-label="How many seeds"></div>' + (r.crop ? "" : '<p class="small so-new">Not recognised. Is it a crop? <button class="btn small" data-act="so-packet">Enter details</button> from the packet, or leave it to skip it.</p>') + "</div></div>").join("") + "</div>" : '<p class="muted">Nothing to read yet: paste your order above.</p>';
   const add = $('#sheet [data-act="so-add"]'); if(add) add.disabled = !ED.rows.some(r => r.crop && r.use !== false);
 }
 function orderAdd(){
@@ -294,6 +365,7 @@ function setVarietyQuiet(id, v){ wantOf(id).variety = v; P.plants.forEach(p => {
 function monthSpan(ms){ const o = Array.from(new Set(ms)).sort((a, b) => a - b); if(o.length >= 12) return "all year round"; let gap = -1, at = 0; o.forEach((m, i) => { const nx = o[(i + 1) % o.length], g = (nx - m + 12) % 12; if(g > gap){ gap = g; at = (i + 1) % o.length; } }); const first = o[at], last = o[(at - 1 + o.length) % o.length]; return MON[first - 1] + " to " + MON[last - 1]; }
 function successionNote(c, r){
   if(!c.succ) return "";
+  if(c.flower) return '<p class="note succ small"><b>Sow more than once.</b> Each sowing flowers for about ' + plural(c.hw, "week") + ", so sow again every " + c.succ + " weeks for flowers all summer." + (r && r.sowings > 1 ? " The planner has spread it over " + r.sowings + " sowings." : "") + "</p>";
   const why = c.keep ? "It comes all at once and only keeps a few weeks" : c.style === "pick" ? "It doesn’t keep, and each sowing only crops for " + plural(c.hw, "week") : "It doesn’t keep long once it’s ready";
   return '<p class="note succ small"><b>Sow little and often.</b> ' + why + ", so sow a small batch every " + c.succ + " weeks from " + monthSpan(c.huw.sow) + " for a steady supply, not one big glut." + (r && r.sowings > 1 ? " The planner has spread it over " + r.sowings + " sowings." : "") + (c.timing ? " " + esc(c.timing) : "") + "</p>";
 }
@@ -301,10 +373,11 @@ function cropCard(w){
   const c = CROP[w.crop], a = w.amt, r = amountPlan(c, a), ps = P.plants.filter(p => p.crop === c.id).sort((x, y) => datesOf(x).sow < datesOf(y).sow ? -1 : 1), iss = issuesOf(c.id);
   const beds = Array.from(new Set(ps.filter(p => bedById(p.bed)).map(p => bedById(p.bed).name)));
   const got = ps.reduce((s, p) => s + (bedById(p.bed) ? areaOf(p) : 0), 0);
-  return '<div class="card crop-card" style="--fam:var(--fam-' + c.fam + ')" id="cc-' + c.id + '"><div class="cc-head"><h3><span class="dot fam-' + c.fam + '"></span>' + esc(c.name) + "</h3>" + varietySelect("cv-" + c.id, c.id, w.variety) + '<button class="btn small ghost danger" data-act="want-del" data-crop="' + c.id + '" aria-label="Stop growing ' + esc(c.name) + '">×</button></div>' +
+  return '<div class="card crop-card" style="--fam:var(--fam-' + c.fam + ')" id="cc-' + c.id + '"><div class="cc-head"><h3><span class="dot fam-' + c.fam + '"></span>' + esc(c.name) + "</h3>" + varietySelect("cv-" + c.id, c.id, w.variety) + '<button class="btn small ghost danger" data-act="want-del" data-crop="' + c.id + '" aria-label="Stop growing ' + esc(c.name) + '">×</button></div>' + (c.own ? '<p class="small" style="margin:-4px 0 8px">Your own crop, from the seed packet. <button class="linkish" data-act="pk-edit" data-crop="' + c.id + '">Change the packet details</button></p>' : "") +
     '<input type="text" id="cv-other-' + c.id + '" data-cvother="' + c.id + '" placeholder="Type the variety" hidden>' +
     amountControls(c, a) +
-    '<p class="cc-sum">' + (a.pw ? "Grow about <b>" + r1(r.kg) + " kg</b> for " + r.weeks + " weeks of meals: about " + r1(r.area) + " m², " + plural(r.plants, "plant") + (r.sowings > 1 ? " per sowing, sown " + r.sowings + " times " + c.succ + " weeks apart" : "") + "." : "Not planned: only the sowings you added yourself.") + '</p><p class="small muted">' + esc(STYLE_TEXT[c.style]) + (c.sun === "full" ? " · needs full sun" : c.sun === "shade" ? " · copes with some shade" : "") + "</p>" + (a.pw && isCut(c, a) ? '<p class="small muted" style="margin-top:6px">Sow thickly in rows, or 4 seeds to a module. Cut leaves 3–5 cm above the base every 2–3 weeks and they grow back.</p>' : "") + seedLine(c, w, r) + (a.pw ? successionNote(c, r) : "") +
+    (c.flower ? '<p class="cc-sum">' + (a.pw ? "Grow <b>" + plural(a.n || 10, "plant") + "</b>: about " + r1(r.area) + " m²" + (r.sowings > 1 ? ", sown in " + r.sowings + " batches " + c.succ + " weeks apart" : "") + ". Flowers " + monthSpan(c.huw.har) + " if you keep cutting." : "Not planned: only the sowings you added yourself.") + "</p>" :
+    '<p class="cc-sum">' + (a.pw ? "Grow about <b>" + r1(r.kg) + " kg</b> for " + r.weeks + " weeks of meals: about " + r1(r.area) + " m², " + plural(r.plants, "plant") + (r.sowings > 1 ? " per sowing, sown " + r.sowings + " times " + c.succ + " weeks apart" : "") + "." : "Not planned: only the sowings you added yourself.") + "</p>") + '<p class="small muted">' + (c.flower ? "Cut flowers: the more you cut, the more they flower" : esc(STYLE_TEXT[c.style])) + (c.sun === "full" ? " · needs full sun" : c.sun === "shade" ? " · copes with some shade" : "") + "</p>" + (a.pw && isCut(c, a) ? '<p class="small muted" style="margin-top:6px">Sow thickly in rows, or 4 seeds to a module. Cut leaves 3–5 cm above the base every 2–3 weeks and they grow back.</p>' : "") + seedLine(c, w, r) + (a.pw ? successionNote(c, r) : "") +
     '<p class="small cc-where">' + (ps.length ? (beds.length ? "In " + esc(beds.join(", ")) + " · " + r1(got) + " m²" : "Not in a bed yet") + (a.pw && got < r.area * 0.8 && ps.length ? ' · <span class="bad">' + r1(r.area - got) + " m² short</span>" : "") : "Not in your beds yet") + "</p>" +
     harvestLine(c, w) + iss.slice(0, 4).map(x => '<p class="note small ' + (x[0] === "bad" ? "warn" : "") + '" style="margin-top:6px">' + esc(x[1]) + "</p>").join("") +
     (ps.length ? '<details class="cc-sow"><summary class="small">' + plural(ps.length, "sowing") + ": dates and beds</summary><ul class=\"plist compact\">" + ps.map((p, i) => { const d = datesOf(p); return '<li><button class="pcard" data-act="edit" data-id="' + p.id + '"><b>' + (bedById(p.bed) ? esc(whereText(p)) : "No space yet") + "</b>" + (p.pin || !p.m ? '<span class="flag">You placed it</span>' : "") + '<span class="when">Sow ' + fmt(d.sow) + (d.plant ? " · plant " + fmt(d.plant) : "") + " · " + (c.style === "bulk" ? "harvest " : "pick ") + fmtY(d.harvest) + " · clear " + fmtY(d.clear) + "</span></button></li>"; }).join("") + "</ul>" + (c.succ ? '<button class="btn small" data-act="again" data-id="' + ps[ps.length - 1].id + '">Add another sowing</button>' : "") + "</details>" : "") + "</div>";
@@ -316,7 +389,7 @@ function viewCrops(){
   return '<div class="hero"><div><p class="eyebrow">' + P.year + ' growing season</p><h1>What you’ll grow</h1></div><div class="row"><button class="btn" data-act="seed-order">Seed order</button><button class="btn primary" data-act="wants">+ Choose crops</button></div></div>' +
     '<div class="card crops-top"><div class="row" style="align-items:center;gap:8px"><span class="label" style="margin:0">Cooking for</span><div class="chips">' + [1, 2, 3, 4, 5, 6].map(n => '<button class="chip" data-act="people" data-n="' + n + '" aria-pressed="' + ((P.people || 2) === n) + '">' + n + (n === 6 ? "+" : "") + "</button>").join("") + "</div></div>" +
     (st ? '<p class="small" style="margin-top:10px"><b>' + esc(st[1]) + ".</b> " + esc(st[2]) + ' <button class="btn small ghost" data-act="stage-edit">Change</button></p>' : "") +
-    (ws.some(w => w.amt.por !== stdPortion(CROP[w.crop])) ? '<p class="small" style="margin-top:6px">Some portions are your own sizes. <button class="btn small ghost" data-act="por-std-all">Use standard portions for all</button></p>' : "") +
+    (ws.some(w => !CROP[w.crop].flower && w.amt.por !== stdPortion(CROP[w.crop])) ? '<p class="small" style="margin-top:6px">Some portions are your own sizes. <button class="btn small ghost" data-act="por-std-all">Use standard portions for all</button></p>' : "") +
     (ws.length ? '<div class="space-bar"><div><small>Space you need</small><b>' + r1(need) + ' m²</b></div><div><small>Beds ready</small><b>' + r1(ready) + ' m²</b></div><div><small>All your beds</small><b>' + r1(have) + " m²</b></div></div>" +
       '<p class="small ' + (need > have * 1.5 ? "bad" : "muted") + '">' + (need <= ready ? "Fits in the beds you have ready." : need <= have * 1.5 ? "Beds are shared through the year as one crop follows another, so this can fit even when it’s more than the area. The planner uses ready beds first." : "That’s a lot more than your beds hold. Eat fewer meals of the space-hungry crops (potatoes, squash, onions), or add beds.") + "</p>" +
       '<div class="row" style="margin-top:10px"><button class="btn' + (dirty || !P.plants.length ? " primary" : "") + '" data-act="fill">' + (P.plants.some(p => p.m) ? "Fill my beds again" : "Put these in my beds") + '</button><button class="btn ghost" data-act="nav" data-view="garden">See the beds</button></div>' +
@@ -327,9 +400,9 @@ function viewCrops(){
 function wantsSheet(){
   ED = {type:"wants", picks:Object.fromEntries((P.wants || []).map(w => [w.crop, true]))};
   const stage = P.stage || 3;
-  const groups = LEVELS.map((L, i) => { const cs = CROPS.filter(c => c.level === L[0]).sort((a, b) => a.name.localeCompare(b.name)); const open = stage >= 3 || i < stage;
-    return '<details class="level"' + (open ? " open" : "") + '><summary><h3>' + esc(L[1]) + (!open ? ' <small class="muted">' + (stage === 1 ? "maybe next year" : "when you’re ready") + "</small>" : "") + '</h3></summary><p class="small muted" style="margin:2px 0 8px">' + esc(L[2]) + '</p><div class="tiles">' + cs.map(c => '<button class="tile" data-act="want-toggle" data-crop="' + c.id + '" data-q="' + esc((c.name + " " + FAMILIES[c.fam]).toLowerCase()) + '" aria-pressed="' + !!ED.picks[c.id] + '"><span class="dot fam-' + c.fam + '"></span><span>' + esc(c.name) + '<small class="muted" style="display:block;font-weight:400">' + esc({pick:"pick over weeks", bulk:"harvest and store", ground:"lift as needed"}[c.style] + (c.succ ? " · sow every few weeks" : "")) + "</small></span></button>").join("") + "</div></details>"; }).join("");
-  sheet("What do you like to eat?", '<p style="margin-bottom:10px">Tap the crops you’d like to grow. Next you’ll say how much you eat, and the planner works out the space.' + (stage === 1 ? " In your first year, 6–10 easy crops is plenty." : "") + '</p><div class="field"><label for="q">Search</label><input type="search" id="q" placeholder="e.g. beans, kale, squash" autocomplete="off"></div>' + groups, '<span class="small muted" id="pick-n">' + plural(Object.keys(ED.picks).length, "crop") + ' chosen</span><span style="flex:1"></span><button class="btn primary" data-act="wants-done">Done</button>', true);
+  const groups = GROUPS().map((L, i) => { const cs = CROPS.filter(c => c.level === L[0]).sort((a, b) => a.name.localeCompare(b.name)); const open = stage >= 3 || i < stage || i >= LEVELS.length;
+    return '<details class="level"' + (open ? " open" : "") + '><summary><h3>' + esc(L[1]) + (!open ? ' <small class="muted">' + (stage === 1 ? "maybe next year" : "when you’re ready") + "</small>" : "") + '</h3></summary><p class="small muted" style="margin:2px 0 8px">' + esc(L[2]) + '</p><div class="tiles">' + cs.map(c => '<button class="tile" data-act="want-toggle" data-crop="' + c.id + '" data-q="' + esc((c.name + " " + FAMILIES[c.fam]).toLowerCase()) + '" aria-pressed="' + !!ED.picks[c.id] + '"><span class="dot fam-' + c.fam + '"></span><span>' + esc(c.name) + '<small class="muted" style="display:block;font-weight:400">' + esc((c.flower ? "flowers " + monthSpan(c.huw.har) : {pick:"pick over weeks", bulk:"harvest and store", ground:"lift as needed"}[c.style]) + (c.succ ? " · sow every few weeks" : "")) + "</small></span></button>").join("") + "</div></details>"; }).join("");
+  sheet("What would you like to grow?", '<p style="margin-bottom:10px">Tap the crops you’d like to grow. Next you’ll say how much you eat, and the planner works out the space.' + (stage === 1 ? " In your first year, 6–10 easy crops is plenty." : "") + '</p><div class="field"><label for="q">Search</label><input type="search" id="q" placeholder="e.g. beans, kale, sweet peas" autocomplete="off"></div>' + groups + '<div class="own-add"><p class="small">Not in the list? Shallots from seed, an unusual flower, something from a seed swap…</p><button class="btn" data-act="packet">+ Add your own from the seed packet</button></div>', '<span class="small muted" id="pick-n">' + plural(Object.keys(ED.picks).length, "crop") + ' chosen</span><span style="flex:1"></span><button class="btn primary" data-act="wants-done">Done</button>', true);
 }
 function wantsDone(){
   const picks = ED.picks; const before = (P.wants || []).map(w => w.crop);
@@ -397,7 +470,7 @@ function jobsOf(p){
       {key:"harvest", date:d.harvest, kind:"clear", text:"Cut down the " + c.name.toLowerCase().replace(/ \(green manure\)/, ""), meta:where + " · cut at soil level before it seeds; leave the tops as a mulch or compost them, no need to dig in"},
       {key:"clear", date:d.clear, kind:"clear", text:where + " ready to plant", meta:nx ? CROP[nx.crop].name + " goes in next" : "plant straight into the mulch, or add compost first"}].map(j => Object.assign(j, {p, week:monday(j.date), done:!!(p.done || {})[j.key]})); }
   const under = c.huw.cov.includes(monthOf(d.sow)) || c.cover || c.tender;
-  const sowWord = {module:"Sow " + c.name + v + " in modules", pot:"Sow " + c.name + v + " in pots", direct:"Sow " + c.name + v + inW, sets:(isTransplanted(c) ? "Start " + c.name + v + " in modules" : "Plant " + c.name + v + inW)}[c.how];
+  const sowWord = c.start ? c.start + v + (isTransplanted(c) ? "" : inW) : {module:"Sow " + c.name + v + " in modules", pot:"Sow " + c.name + v + " in pots", direct:"Sow " + c.name + v + inW, sets:(isTransplanted(c) ? "Start " + c.name + v + " in modules" : "Plant " + c.name + v + inW)}[c.how];
   const nextSow = c.succ ? P.plants.filter(q => q.crop === p.crop && q.id !== p.id && datesOf(q).sow > d.sow).map(q => datesOf(q).sow).sort()[0] : null;
   const out = [{key:"sow", date:d.sow, kind:c.how === "sets" && !isTransplanted(c) ? "plant" : "sow", text:sowWord, meta:(isTransplanted(c) ? (under ? "under cover" + (c.tender ? ", with warmth" : "") : "outside or under cover") + " · ready to plant in about " + Math.round(tpWeeks(c)) + " weeks" : where) + (nextSow ? " · next sowing " + fmt(nextSow) : "")}];
   if(d.plant) out.push({key:"plant", date:d.plant, kind:"plant", text:"Plant out " + c.name + v, meta:where + (under ? " · harden off for a week first" : "") + (d.waited ? " · waits for the last frost" : "")});
@@ -405,6 +478,7 @@ function jobsOf(p){
   const winter = monthOf(d.clear) <= 3 || monthOf(d.clear) >= 11;
   if(c.style === "bulk") out.push({key:"harvest", date:d.harvest, kind:"harvest", text:"Harvest all the " + c.name.toLowerCase() + v, meta:where + " · " + (use ? use[0].toLowerCase() : "eat fresh, and share the glut")});
   else if(c.style === "ground") out.push({key:"harvest", date:d.harvest, kind:"harvest", text:c.name + v + " ready to lift", meta:where + " · lift as you need it" + (winter ? ", it can stay in the ground over winter" : " until " + fmt(d.clear))});
+  else if(c.flower) out.push({key:"harvest", date:d.harvest, kind:"harvest", text:"First flowers: start cutting " + c.name.toLowerCase().replace(/ \(.*\)/, "") + v, meta:where + " · cut every few days and they keep coming"});
   else out.push({key:"harvest", date:d.harvest, kind:"harvest", text:"Start picking " + c.name + v, meta:where + " · then pick every few days"});
   const follow = c.follows.filter(id => CROP[id]).map(id => CROP[id].name.toLowerCase()).slice(0, 2);
   out.push({key:"clear", date:d.clear, kind:"clear", text:"Clear " + c.name + v, meta:where + " is free" + (follow.length ? " · " + follow.join(" or ") + " follow well" : "")});
@@ -539,7 +613,7 @@ function existingSheet(b, p){
   const where = '<option value="0:' + b.parts + '"' + ((p.span || 1) === b.parts ? " selected" : "") + ">Whole bed</option>" + (b.parts > 1 ? Array.from({length:b.parts}, (_, i) => '<option value="' + i + ':1"' + (p.part === i && (p.span || 1) === 1 && b.parts > 1 ? " selected" : "") + ">Part " + LETTER[i] + "</option>").join("") : "") + (p.span > 1 && p.span < b.parts ? '<option value="' + p.part + ":" + p.span + '" selected>' + esc(whereText(p)) + "</option>" : "");
   sheet("What’s growing in " + b.name + "?",
     '<p class="small muted" style="margin-bottom:12px">Add each crop that’s in the ground now. The planner keeps that space for it and plans the next crop to follow on.</p>' +
-    '<div class="field"><label for="ex-crop">Crop</label><select id="ex-crop"><option value="">Choose a crop…</option>' + LEVELS.map(L => '<optgroup label="' + esc(L[1]) + '">' + crops.filter(x => x.level === L[0]).map(x => '<option value="' + x.id + '"' + (p.crop === x.id ? " selected" : "") + ">" + esc(x.name) + "</option>").join("") + "</optgroup>").join("") + '<optgroup label="Green manures">' + crops.filter(x => x.gm).map(x => '<option value="' + x.id + '"' + (p.crop === x.id ? " selected" : "") + ">" + esc(x.name) + "</option>").join("") + "</optgroup></select></div>" +
+    '<div class="field"><label for="ex-crop">Crop</label><select id="ex-crop"><option value="">Choose a crop…</option>' + GROUPS().map(L => '<optgroup label="' + esc(L[1]) + '">' + crops.filter(x => x.level === L[0]).map(x => '<option value="' + x.id + '"' + (p.crop === x.id ? " selected" : "") + ">" + esc(x.name) + "</option>").join("") + "</optgroup>").join("") + '<optgroup label="Green manures">' + crops.filter(x => x.gm).map(x => '<option value="' + x.id + '"' + (p.crop === x.id ? " selected" : "") + ">" + esc(x.name) + "</option>").join("") + "</optgroup></select></div>" +
     '<div class="field"><label for="ex-var">Variety <span class="muted small">if you know it</span></label><input type="text" id="ex-var" list="ex-vlist" value="' + esc(p.variety || "") + '" autocomplete="off"><datalist id="ex-vlist">' + (c ? varietiesOf(c.id).map(v => '<option value="' + esc(v.name) + '">').join("") : "") + "</datalist></div>" +
     '<div class="grid2"><div class="field"><label for="ex-where">Where in the bed</label><select id="ex-where">' + where + '</select></div><div class="field"><label for="ex-count">How many plants</label><input type="number" id="ex-count" min="1" value="' + (p.count || "") + '" placeholder="not sure"></div></div>' +
     '<div class="grid2"><div class="field"><label for="ex-planted">Planted or sown on</label><input type="date" id="ex-planted" value="' + esc(planted) + '"></div><div class="field"><label for="ex-har">First harvest <span class="muted small">expected</span></label><input type="date" id="ex-har" value="' + esc((p.dates || {}).harvest || "") + '"></div></div>' +
@@ -681,7 +755,7 @@ function harvestDue(w){
   const R = R0(), by = {};
   P.plants.forEach(p => { const c = CROP[p.crop]; if(c.style === "bulk" || c.gm) return; const d = datesOf(p); if(!(monday(d.harvest) < w && w < monday(d.clear)) || (p.done || {}).clear) return; (by[p.crop] = by[p.crop] || []).push(p); });
   return Object.keys(by).map(id => { const c = CROP[id], every = c.style === "pick" ? 1 : 2, key = "h:" + id, beds = Array.from(new Set(by[id].map(p => bedById(p.bed) ? bedById(p.bed).name : ""))).filter(Boolean);
-    return {id:key, every, harvest:true, text:(c.style === "pick" ? "Pick " : "Lift ") + c.name.toLowerCase() + (c.style === "ground" ? " as you need it" : ""), meta:(beds.length ? beds.join(", ") + " · " : "") + (c.style === "pick" ? "picking often keeps it coming" : monthOf(datesOf(by[id][0]).clear) <= 3 || monthOf(datesOf(by[id][0]).clear) >= 11 ? "can stay in the ground over winter" : "until " + fmt(datesOf(by[id][0]).clear)), done:R.done[key] === w}; }).filter(r => dueBy(r.id, r.every, w));
+    return {id:key, every, harvest:true, flower:!!c.flower, text:c.flower ? "Cut " + c.name.toLowerCase().replace(/ \(.*\)/, "") + " for the house" : (c.style === "pick" ? "Pick " : "Lift ") + c.name.toLowerCase() + (c.style === "ground" ? " as you need it" : ""), meta:(beds.length ? beds.join(", ") + " · " : "") + (c.flower ? "cutting often keeps them flowering" : c.style === "pick" ? "picking often keeps it coming" : monthOf(datesOf(by[id][0]).clear) <= 3 || monthOf(datesOf(by[id][0]).clear) >= 11 ? "can stay in the ground over winter" : "until " + fmt(datesOf(by[id][0]).clear)), done:R.done[key] === w}; }).filter(r => dueBy(r.id, r.every, w));
 }
 function routineRow(r){ const R = R0(); return '<li class="rrow' + (isOn(r) ? "" : " off") + '"><label class="rcheck"><input type="checkbox" data-routine="' + r.id + '"' + (isOn(r) ? " checked" : "") + "><span><b>" + esc(r.text) + '</b><small class="muted">' + esc(seasonOf(r.months)) + (r.own ? "" : " · " + esc(r.meta)) + '</small></span></label><select data-revery="' + r.id + '" aria-label="How often: ' + esc(r.text) + '">' + EVERY.map(e => '<option value="' + e[0] + '"' + (everyOf(r) === e[0] ? " selected" : "") + ">" + e[1] + "</option>").join("") + "</select>" + (r.own ? '<button class="btn small ghost danger" data-act="rdel" data-id="' + r.id + '" aria-label="Delete ' + esc(r.text) + '">×</button>' : "") + "</li>"; }
 function routineSheet(){
@@ -785,28 +859,30 @@ document.addEventListener("pointerup", () => {
 
 /* ---------- rendering ---------- */
 function render(){
+  registerOwn(P.custom);
   today = iso(new Date()); thisWeek = monday(today);
-  $$(".nav button, #gear").forEach(b => b.setAttribute("aria-current", b.dataset.view === view ? "page" : "false"));
+  $$(".nav button, #gear, #help").forEach(b => b.setAttribute("aria-current", b.dataset.view === view ? "page" : "false"));
   $("#plan-name").textContent = P.name || "My plot";
   const main = $("#main");
-  main.innerHTML = view === "garden" ? viewGarden() : view === "crops" ? viewCrops() : view === "cal" ? viewCalendar() : view === "trays" ? viewTrays() : view === "more" ? viewMore() : viewTodo();
+  main.innerHTML = view === "garden" ? viewGarden() : view === "crops" ? viewCrops() : view === "cal" ? viewCalendar() : view === "trays" ? viewTrays() : view === "more" ? viewMore() : view === "help" ? viewHelp() : viewTodo();
   showSaved(); linkBanner();
 }
 function viewTodo(){
   const rj = harvestDue(thisWeek).concat(routineDue(thisWeek)), pj = prepJobs();
-  const routineCard = '<div class="card routine"><div class="card-h"><h3>Regular jobs</h3><button class="btn small ghost" data-act="routine-edit">Change</button></div>' + (rj.length ? '<ul class="jobs">' + rj.map(r => '<li class="job' + (r.done ? " done" : "") + '"><input type="checkbox" id="r-' + r.id + '" data-rjob="' + r.id + '"' + (r.done ? " checked" : "") + '><label for="r-' + r.id + '"><b><span class="kind ' + (r.harvest ? "harvest" : "routine") + '">' + (r.every === 1 ? "Weekly" : r.every >= 52 ? "Yearly" : "Every " + r.every + " wks") + "</span>" + esc(r.text) + '</b><span class="meta">' + esc(r.meta) + "</span></label>" + (r.harvest ? '<button class="btn small" style="margin-left:auto;flex:none" data-act="log" data-crop="' + r.id.slice(2) + '">Log</button>' : "") + "</li>").join("") + "</ul>" : '<p class="small muted">Nothing regular due this week.</p>') + "</div>";
+  const routineCard = '<div class="card routine"><div class="card-h"><h3>Regular jobs</h3><button class="btn small ghost" data-act="routine-edit">Change</button></div>' + (rj.length ? '<ul class="jobs">' + rj.map(r => '<li class="job' + (r.done ? " done" : "") + '"><input type="checkbox" id="r-' + r.id + '" data-rjob="' + r.id + '"' + (r.done ? " checked" : "") + '><label for="r-' + r.id + '"><b><span class="kind ' + (r.harvest ? "harvest" : "routine") + '">' + (r.every === 1 ? "Weekly" : r.every >= 52 ? "Yearly" : "Every " + r.every + " wks") + "</span>" + esc(r.text) + '</b><span class="meta">' + esc(r.meta) + "</span></label>" + (r.harvest && !r.flower ? '<button class="btn small" style="margin-left:auto;flex:none" data-act="log" data-crop="' + r.id.slice(2) + '">Log</button>' : "") + "</li>").join("") + "</ul>" : '<p class="small muted">Nothing regular due this week.</p>') + "</div>";
   const prepCard = pj.length ? '<div class="card"><div class="card-h"><h3>Get your beds ready</h3><button class="btn small" data-act="nav" data-view="garden">Beds</button></div><ul class="jobs">' + pj.map(j => '<li class="job"><button class="prep-dot" style="--c:' + PREP[prepOf(j.b)].col + '" data-act="prep" data-bed="' + j.b.id + '" aria-label="Update ' + esc(j.b.name) + '"></button><span class="lbl"><b>' + esc(j.text) + (j.late ? ' <span class="flag bad">Soon</span>' : "") + '</b><span class="meta">' + esc(j.meta) + '</span></span><button class="btn small" style="margin-left:auto;flex:none" data-act="prep-next" data-bed="' + j.b.id + '">Done</button></li>').join("") + "</ul></div>" : "";
   const nw = P.beds.filter(needsWhat);
   const whatCard = nw.length ? '<div class="card what-card"><div class="card-h"><h3>What’s growing in your planted beds?</h3></div><p class="small" style="margin-bottom:10px">Tell the planner what’s in the ground now, when it went in and when you expect to pick it. It keeps that space and plans the next crop to follow straight on.</p><div class="row">' + nw.map(b => '<button class="btn small" data-act="ex-add" data-bed="' + b.id + '">' + esc(b.name) + "</button>").join("") + "</div></div>" : "";
-  if(!P.plants.length) return whatCard + prepCard + '<div class="card empty"><h2>Nothing planned yet</h2><p>Choose the crops you like to eat. The planner works out how much to grow, fills your beds, and tells you when to sow, plant and pick.</p><button class="btn primary big" data-act="wants">Choose what to grow</button></div>' + routineCard;
+  const steps = stepsCard();
+  if(!P.plants.length) return steps + whatCard + prepCard + '<div class="card empty"><h2>Nothing planned yet</h2><p>Choose the crops you like to eat. The planner works out how much to grow, fills your beds, and tells you when to sow, plant and pick.</p><button class="btn primary big" data-act="wants">Choose what to grow</button></div>' + routineCard;
   const jobs = allJobs(); const lfw = Math.round(daysBetween(today, P.lf) / 7);
   const late = jobs.filter(j => !j.done && j.week < thisWeek && j.week >= addWeeks(thisWeek, -6)).sort(byDate);
   const now = jobs.filter(j => j.week === thisWeek).sort(byDate);
   const soon = [1, 2, 3].map(i => ({w:addWeeks(thisWeek, i), list:jobs.filter(j => j.week === addWeeks(thisWeek, i)).sort(byDate)}));
   const next = jobs.filter(j => !j.done && j.week > addWeeks(thisWeek, 3)).sort(byDate)[0];
-  const li = j => '<li class="job' + (j.done ? " done" : "") + '"><input type="checkbox" id="j-' + j.p.id + "-" + j.key + '" data-job="' + j.p.id + '" data-key="' + j.key + '"' + (j.done ? " checked" : "") + '><label for="j-' + j.p.id + "-" + j.key + '"><b><span class="kind ' + j.kind + '">' + {sow:"Sow", plant:"Plant", harvest:"Pick", clear:"Clear"}[j.kind] + "</span>" + esc(j.text) + '</b><span class="meta">' + esc(j.meta) + (j.week !== thisWeek ? " · week of " + fmt(j.week) : "") + "</span></label>" + (j.kind === "harvest" && j.week <= thisWeek ? '<button class="btn small" style="margin-left:auto;flex:none" data-act="log" data-crop="' + j.p.crop + '" data-id="' + j.p.id + '">Log</button>' : "") + "</li>";
+  const li = j => '<li class="job' + (j.done ? " done" : "") + '"><input type="checkbox" id="j-' + j.p.id + "-" + j.key + '" data-job="' + j.p.id + '" data-key="' + j.key + '"' + (j.done ? " checked" : "") + '><label for="j-' + j.p.id + "-" + j.key + '"><b><span class="kind ' + j.kind + '">' + {sow:"Sow", plant:"Plant", harvest:"Pick", clear:"Clear"}[j.kind] + "</span>" + esc(j.text) + '</b><span class="meta">' + esc(j.meta) + (j.week !== thisWeek ? " · week of " + fmt(j.week) : "") + "</span></label>" + (j.kind === "harvest" && j.week <= thisWeek && !CROP[j.p.crop].flower ? '<button class="btn small" style="margin-left:auto;flex:none" data-act="log" data-crop="' + j.p.crop + '" data-id="' + j.p.id + '">Log</button>' : "") + "</li>";
   return '<div class="hero"><div><p class="eyebrow">This week</p><h1>Week of ' + fmt(thisWeek) + '</h1></div><p class="small muted">' + (lfw > 0 ? lfw + " week" + (lfw === 1 ? "" : "s") + " to your last frost (" + fmt(P.lf) + ")" : "Past your last frost") + "</p></div>" +
-    whatCard + routineCard + prepCard + (late.length ? '<div class="card"><div class="card-h"><h3>Still to do</h3><span class="small muted">from the last few weeks</span></div><ul class="jobs">' + late.map(li).join("") + "</ul></div>" : "") +
+    steps + whatCard + routineCard + prepCard + (late.length ? '<div class="card"><div class="card-h"><h3>Still to do</h3><span class="small muted">from the last few weeks</span></div><ul class="jobs">' + late.map(li).join("") + "</ul></div>" : "") +
     '<div class="card"><div class="card-h"><h3>To do this week</h3></div>' + (now.length ? '<ul class="jobs">' + now.map(li).join("") + "</ul>" : '<p class="muted">Nothing this week.' + (next ? " Next up: " + esc(next.text.toLowerCase()) + ", week of " + fmt(next.week) + "." : "") + "</p>") + '<p class="small muted" style="margin-top:10px">Tick a job when you do it. If you’re early or late, the rest of that crop’s dates move to match. <button class="linkish" data-act="remind">Get a weekly reminder on your phone</button></p></div>' +
     '<div class="card"><div class="card-h"><h3>Coming up</h3><button class="btn small" data-act="nav" data-view="cal">Full calendar</button></div>' + soon.map(s => '<p class="week-h">Week of ' + fmt(s.w) + "</p>" + (s.list.length ? '<ul class="jobs">' + s.list.map(li).join("") + "</ul>" : '<p class="small muted">Nothing planned.</p>')).join("") + "</div>";
 }
@@ -844,7 +920,7 @@ function viewCalendar(){
 }
 function viewMore(){
   const reg = REGIONS.find(r => r[0] === P.region);
-  return '<div class="hero"><div><p class="eyebrow">Settings</p><h1>Your plot</h1></div></div>' +
+  return '<div class="hero"><div><p class="eyebrow">Settings</p><h1>Your plot</h1></div><button class="btn small" data-act="nav" data-view="help">Guide</button></div>' + (P.hideSteps && nextSteps().some(x => !x[2]) ? '<p class="small" style="margin-bottom:12px"><button class="linkish" data-act="steps-show">Show the Next steps list again</button></p>' : "") +
     '<div class="card"><h3>Plan</h3><div class="grid2" style="margin-top:10px"><div class="field"><label for="s-name">Name</label><input type="text" id="s-name" value="' + esc(P.name) + '"></div><div class="field"><label for="s-year">Growing year</label><input type="number" id="s-year" value="' + P.year + '"></div></div></div>' +
     '<div class="card"><h3>Frost dates</h3><p class="small muted" style="margin:4px 0 10px">' + (reg ? esc(reg[1]) + ". " : "") + 'Sowing times come from Huw Richards’ and Real Seeds’ calendars (west Wales, last frost about 1 May) and move earlier or later with your frost dates.</p><div class="grid2"><div class="field"><label for="s-lf">Last spring frost (average)</label><input type="date" id="s-lf" value="' + P.lf + '"></div><div class="field"><label for="s-ff">First autumn frost (average)</label><input type="date" id="s-ff" value="' + P.ff + '"></div></div><button class="btn small" data-act="region">Pick my area instead</button></div>' +
     '<div class="card"><div class="card-h"><h3>Sections &amp; beds</h3><button class="btn small" data-act="beds-edit">Edit beds</button></div><p class="small">' + plural(P.sections.length, "section") + ", " + plural(P.beds.length, "bed") + ", " + r1(totalArea()) + " m² in all.</p></div>" +
@@ -881,7 +957,7 @@ function varietySelect(id, cropId, value){
   return '<select id="' + id + '" data-variety="' + cropId + '"><option value="">Not sure yet</option>' + (vs.length ? '<optgroup label="From Real Seeds">' + vs.map(v => '<option value="' + esc(v.name) + '"' + (v.name === value ? " selected" : "") + ">" + esc(v.name + (v.tag ? " · " + v.tag.toLowerCase() : "") + (v.organic ? " · organic" : "")) + "</option>").join("") + "</optgroup>" : "") + (value && !known ? '<option value="' + esc(value) + '" selected>' + esc(value) + "</option>" : "") + '<option value="__other">Another variety…</option></select>';
 }
 function levelTiles(act, selected){
-  return LEVELS.map(L => { const cs = CROPS.filter(c => c.level === L[0]).sort((a, b) => a.name.localeCompare(b.name)); return '<div class="level"><h3>' + esc(L[1]) + '</h3><p class="small muted" style="margin:2px 0 8px">' + esc(L[2]) + '</p><div class="tiles">' + cs.map(c => '<button class="tile" data-act="' + act + '" data-crop="' + c.id + '" data-q="' + esc((c.name + " " + FAMILIES[c.fam]).toLowerCase()) + '" aria-pressed="' + !!(selected && selected[c.id]) + '"><span class="dot fam-' + c.fam + '"></span>' + esc(c.name) + "</button>").join("") + "</div></div>"; }).join("");
+  return GROUPS().map(L => { const cs = CROPS.filter(c => c.level === L[0]).sort((a, b) => a.name.localeCompare(b.name)); return '<div class="level"><h3>' + esc(L[1]) + '</h3><p class="small muted" style="margin:2px 0 8px">' + esc(L[2]) + '</p><div class="tiles">' + cs.map(c => '<button class="tile" data-act="' + act + '" data-crop="' + c.id + '" data-q="' + esc((c.name + " " + FAMILIES[c.fam]).toLowerCase()) + '" aria-pressed="' + !!(selected && selected[c.id]) + '"><span class="dot fam-' + c.fam + '"></span>' + esc(c.name) + "</button>").join("") + "</div></div>"; }).join("");
 }
 
 /* pick a crop (from the + button or a free space) */
@@ -946,7 +1022,7 @@ function calHTML(c){
   const huw = [], huwH = [], rs = [], rsH = [];
   for(let m = 1; m <= 12; m++){ huw.push(cellH(huwSow(m), huwSow(m))); huwH.push(cellH(huwHar(m), huwHar(m))); }
   if(c.rs){ const s = halves(c.rs.sow), sm = halves(c.rs.maybe), h = halves(c.rs.har), hs = halves(c.rs.store); for(let m = 0; m < 12; m++){ const k = i => s.has(i) ? "s" : sm.has(i) ? "sm" : ""; const kh = i => h.has(i) ? "h" : hs.has(i) ? "hm" : ""; rs.push(cellH(k(m * 2), k(m * 2 + 1))); rsH.push(cellH(kh(m * 2), kh(m * 2 + 1))); } }
-  return '<div class="cal" aria-label="Sowing and harvesting months"><span></span>' + MON.map(m => '<span class="m">' + m[0] + "</span>").join("") + row(c.gm ? "Sow" : "Huw: sow", huw) + row(c.gm ? "Cut" : "Huw: pick", huwH) + (c.rs ? row("Real Seeds: sow", rs) + row("Real Seeds: pick", rsH) : "") + '</div><div class="legend"><span><i style="background:#2B6643"></i>sow under cover</span><span><i style="background:#4FBF6A"></i>sow</span><span><i style="background:#BCE6C6"></i>also possible</span><span><i style="background:#4FA8D8"></i>pick</span>' + (c.rs && c.rs.store ? '<span><i style="background:#BEDDF0"></i>from store</span>' : "") + "</div>";
+  return '<div class="cal" aria-label="Sowing and harvesting months"><span></span>' + MON.map(m => '<span class="m">' + m[0] + "</span>").join("") + row(c.own ? "Packet: sow" : c.gm || c.flower ? "Sow" : "Huw: sow", huw) + row(c.own ? (c.flower ? "Packet: flowers" : "Packet: pick") : c.gm ? "Cut" : c.flower ? "Flowers" : "Huw: pick", huwH) + (c.rs ? row("Real Seeds: sow", rs) + row("Real Seeds: pick", rsH) : "") + '</div><div class="legend"><span><i style="background:#2B6643"></i>sow under cover</span><span><i style="background:#4FBF6A"></i>sow</span><span><i style="background:#BCE6C6"></i>also possible</span><span><i style="background:#4FA8D8"></i>pick</span>' + (c.rs && c.rs.store ? '<span><i style="background:#BEDDF0"></i>from store</span>' : "") + "</div>";
 }
 /* the first sowing plus its follow-on sowings, all as suggested (not fixed) dates */
 function sowingsFor(p, n){
@@ -983,13 +1059,56 @@ const STEPS_N = 5;
 function setup(step){
   W = W || {};
   const bar = '<div class="steps">' + Array.from({length:STEPS_N}, (_, i) => '<i class="' + (i <= step ? "on" : "") + '"></i>').join("") + "</div>";
-  if(step === 0) return sheet("Welcome", bar + '<p style="margin-bottom:18px">This planner works out when to sow, plant and pick each crop, how much to grow, and where it goes. First, a few questions about your plot: it takes about three minutes. Choosing crops comes after.</p><div style="display:grid;gap:10px"><button class="btn primary big" data-act="setup" data-step="1">Set up my plot</button><button class="btn big" data-act="example">Show me an example first</button><button class="btn big" data-act="file-open">Open a plan file</button></div><p class="small muted" style="margin-top:14px">The example is Huw Richards’ one-bed plan: one bed, two halves, six crops in a year.</p>');
+  if(step === 0) return sheet("Welcome", '<p style="margin-bottom:16px">Plan your allotment or veg beds: what to grow, how much, where it goes, and when to sow, plant and pick. Use it before you’ve dug a thing, and keep using it once the seeds arrive.</p><div class="start-opts"><button class="start-opt primary" data-act="quick"><b>Quick start</b><span>Where you are and roughly how many beds. About a minute. Add the details later.</span></button><button class="start-opt" data-act="setup" data-step="1"><b>Full set-up</b><span>Bed by bed: sizes, how ready they are, what’s growing now, your seed trays. About five minutes.</span></button></div><div class="row" style="margin-top:14px"><button class="btn" data-act="example">See an example plan</button><button class="btn" data-act="start-guide">Read the guide first</button><button class="btn ghost" data-act="file-open">Open a plan file</button></div><p class="small muted" style="margin-top:12px">The example is Huw Richards’ one-bed plan: one bed, two halves, six crops in a year.</p>');
   if(step === 1) return sheet("Where do you grow?", bar + '<p style="margin-bottom:12px">This sets your frost dates, which move every sowing date earlier or later.</p><div class="region-list">' + REGIONS.map(r => '<button class="chip" data-act="region-pick" data-r="' + r[0] + '" aria-pressed="' + (P.region === r[0]) + '"><span>' + esc(r[1]) + "</span>" + (r[0] !== "custom" ? "<small>last frost ~" + fmt(P.year + "-" + r[2]) + "</small>" : "") + "</button>").join("") + "</div>", '<button class="btn" data-act="setup" data-step="0">Back</button>');
   if(step === 2) return sheet("How long have you had your plot?", bar + '<p style="margin-bottom:12px">Most people don’t get a whole plot growing in the first year, and that’s fine. This decides which crops the planner suggests first.</p>' + stageHTML(), '<button class="btn" data-act="setup" data-step="1">Back</button>');
   if(step === 3){ if(!P.sections.length) addSection(); save(); ED = {type:"beds"}; return sheet("Your beds", bar + '<p style="margin-bottom:12px">Group your beds into sections, the way they’re laid out on the plot: Section 1 has beds 1A, 1B, 1C…, Section 2 has 2A, 2B… Pick a size for a whole section at once, then change any bed that’s different.</p>' + ((P.stage || 3) === 1 ? '<p class="note small" style="margin-bottom:12px">Include the beds you’ll make later and mark them “Needs clearing”. The planner fills ready beds first, and the To do list shows what to clear and when.</p>' : "") + '<div id="beds-editor">' + bedsEditorHTML() + "</div>", '<button class="btn" data-act="setup" data-step="2">Back</button><span style="flex:1"></span><button class="btn primary" data-act="setup" data-step="4">Next</button>', true); }
   if(step === 4){ ED = {type:"stock"}; return sheet("Seed trays & pots", bar + '<p style="margin-bottom:12px">Most crops start in module trays before they go in the beds. Tell the planner what you have and it will warn you before you sow more than fits, and show when cells free up for the next sowing.</p>' + stockHTML() + '<p class="small muted" style="margin-top:10px">Not sure yet? Leave the starting numbers: the Trays tab will show how many you’d need.</p><p class="label" style="margin:16px 0 8px">Somewhere to start seeds early?</p><div id="indoors-q">' + indoorsHTML() + "</div>", '<button class="btn" data-act="setup" data-step="3">Back</button><span style="flex:1"></span><button class="btn primary" data-act="finish">Next: choose crops</button>', true); }
 }
-function finishSetup(){ P.setupDone = true; save(); W = null; closeSheet(); view = "crops"; render(); wantsSheet(); }
+function finishSetup(){ if(!(W && W.quick)){ P.tick = Object.assign(P.tick || {}, {beds:true, prep:true, trays:true}); } P.setupDone = true; save(); W = null; closeSheet(); view = "crops"; render(); wantsSheet(); }
+/* quick start: where you are, and roughly how many beds; everything else waits for "Next steps" */
+function quickSpace(){
+  W = Object.assign(W || {}, {quick:true}); const q = W.q = W.q || {n:6, size:0, prep:5};
+  sheet("Roughly how much space?", '<div class="steps"><i class="on"></i><i class="on"></i></div><p style="margin-bottom:14px">A guess is fine: you can measure and change everything later.</p>' +
+    '<p class="label" style="margin-bottom:8px">How many beds?</p><div class="stepper qs-n"><button class="btn" data-act="qs-n" data-d="-1" aria-label="One fewer">−</button><b id="qs-n">' + q.n + '</b><button class="btn" data-act="qs-n" data-d="1" aria-label="One more">+</button></div>' +
+    '<p class="label" style="margin:16px 0 8px">About how big?</p><div class="chips">' + SIZES.map((z, i) => '<button class="chip" data-act="qs-size" data-i="' + i + '" aria-pressed="' + (q.size === i) + '">' + z[0] + " <small>" + z[1] + " × " + z[2] + " m</small></button>").join("") + "</div>" +
+    '<p class="label" style="margin:16px 0 8px">Are they ready to plant?</p><div class="chips">' + [[5, "Yes, mostly"], [0, "Not yet: they need clearing"]].map(x => '<button class="chip" data-act="qs-prep" data-v="' + x[0] + '" aria-pressed="' + (q.prep === x[0]) + '">' + x[1] + "</button>").join("") + "</div>" +
+    '<p class="small muted" style="margin-top:14px">No beds yet, just an open plot? Pick how many 6 × 4 ft beds you’d like to make: it’s a good way to plan the layout.</p>',
+    '<button class="btn" data-act="quick">Back</button><span style="flex:1"></span><button class="btn primary" data-act="qs-done">Next: choose crops</button>');
+}
+function quickBeds(){
+  const q = W.q, z = SIZES[q.size]; P.sections = []; P.beds = []; P.plants = P.plants.filter(p => !p.bed);
+  for(let i = 0; i < q.n; i++){ if(i % 6 === 0) P.sections.push({id:uid("s"), name:"Section " + (P.sections.length + 1)}); const sec = P.sections[P.sections.length - 1]; const b = {id:uid("b"), section:sec.id, name:nextBedName(sec), len:z[1], wid:z[2], parts:2, cover:false, sun:"full"}; if(q.prep !== 5) b.prep = q.prep; P.beds.push(b); }
+  P.stage = q.prep === 5 ? 3 : 1; P.quick = true;
+}
+/* after a quick start: the rest of the set-up, one step at a time, whenever suits */
+function nextSteps(){
+  const t = P.tick || {};
+  return [
+    ["wants", "Choose what to grow", !!(P.wants || []).length, "wants"],
+    ["beds", "Measure your beds and group them as they are on the plot", !!t.beds, "beds-edit"],
+    ["prep", "Say how ready each bed is, and what’s already growing", !!t.prep || P.beds.some(b => b.prep != null) || P.plants.some(p => p.existing), "nav-beds"],
+    ["trays", "Tell it what seed trays and pots you have", !!t.trays, "stock-edit"],
+    ["seeds", "Add your seed order", (P.wants || []).some(w => w.seeds || (w.packets || []).length), "seed-order"],
+    ["remind", "Get a weekly reminder on your phone", !!t.remind, "remind"],
+    ["map", "Draw your plot map (if you like)", !!t.map, "nav-map"]
+  ];
+}
+function stepsCard(){
+  if(P.hideSteps) return ""; const st = nextSteps(), done = st.filter(x => x[2]).length; if(done === st.length) return "";
+  return '<div class="card steps-card"><div class="card-h"><h3>Next steps</h3><span class="small muted">' + done + " of " + st.length + ' done</span></div><p class="small muted" style="margin-bottom:8px">Fill in the details as you go: before you’ve dug, after you’ve bought seeds, whenever suits. <button class="linkish" data-act="nav" data-view="help">How it all works</button></p><ul class="step-list">' +
+    st.map(x => '<li class="' + (x[2] ? "done" : "") + '"><span class="tick" aria-hidden="true">' + (x[2] ? "✓" : "") + '</span><button class="linkish" data-act="' + x[3] + '">' + esc(x[1]) + "</button>" + (x[2] ? '<span class="sr-only"> (done)</span>' : "") + "</li>").join("") + '</ul><button class="btn small ghost" data-act="steps-hide" style="margin-top:6px">Hide this list</button></div>';
+}
+/* the guide: a quick start and a longer walk-through (data/guide.js) */
+let helpTab = "quick";
+function viewHelp(){
+  const G = window.GUIDE || {quick:[], full:[]};
+  return '<div class="hero"><div><p class="eyebrow">Guide</p><h1>How to use the planner</h1></div></div>' +
+    '<div class="seg" style="margin-bottom:14px"><button data-act="help-tab" data-t="quick" aria-pressed="' + (helpTab === "quick") + '">Quick start</button><button data-act="help-tab" data-t="full" aria-pressed="' + (helpTab === "full") + '">Full guide</button></div>' +
+    (helpTab === "quick" ? '<div class="card"><ol class="guide-steps">' + G.quick.map(x => "<li><b>" + x[0] + "</b><p>" + x[1] + "</p></li>").join("") + "</ol></div>"
+      : '<div class="guide-full">' + G.full.map((x, i) => '<details class="card guide-sec"' + (i === 0 ? " open" : "") + "><summary><h3>" + x[0] + "</h3></summary>" + x[1] + "</details>").join("") + "</div>") +
+    (P.setupDone ? "" : '<div class="card"><p style="margin-bottom:10px">Ready to try it?</p><button class="btn primary" data-act="start">Start planning</button></div>');
+}
 function example(){
   const y = P.year; if(!P.sections.length) P.sections.push({id:uid("s"), name:"Section 1"});
   const b = {id:uid("b"), section:P.sections[0].id, name:"Huw’s one-bed plan", len:2.4, wid:1.2, parts:2, cover:false};
@@ -1179,7 +1298,7 @@ document.addEventListener("click", e => {
   const a = el.dataset.act || (el.dataset.view ? "nav" : "");
   const inSetup = !!W && !P.setupDone;
   const A = {
-    nav: () => { const to = el.dataset.view; if(to === view && !$("#sheet")){ scrollTo(0, 0); return; } const order = ["todo", "garden", "cal", "trays", "crops", "more"]; document.documentElement.dataset.dir = order.indexOf(to) < order.indexOf(view) ? "back" : "fwd"; closeSheet(); turnPage(() => { view = to; render(); scrollTo(0, 0); }); },
+    nav: () => { const to = el.dataset.view; if(to === view && !$("#sheet")){ scrollTo(0, 0); return; } const order = ["todo", "garden", "cal", "trays", "crops", "help", "more"]; document.documentElement.dataset.dir = order.indexOf(to) < order.indexOf(view) ? "back" : "fwd"; closeSheet(); turnPage(() => { view = to; render(); scrollTo(0, 0); }); },
     look: () => { setLook(el.dataset.look); render(); },
     close: () => { const t = ED && ED.type; closeSheet(); render(); if(t === "join" && !P.setupDone){ W = {}; setup(0); } },
     undo,
@@ -1197,11 +1316,30 @@ document.addEventListener("click", e => {
     edit: () => { const p = P.plants.find(x => x.id === el.dataset.id); if(p) (p.existing && bedById(p.bed) ? existingSheet(bedById(p.bed), p) : cropSheet(p, false)); },
     m: () => { ED.p.month = +el.dataset.m; ED.p.yr = yrFor(CROP[ED.p.crop], ED.p.month); ED.p.dates = {}; $$("#mchips .chip").forEach(b => b.setAttribute("aria-pressed", b === el)); $$("[data-date]").forEach(i => { if(!(ED.p.done || {})[i.dataset.date]) i.value = ""; }); preview(); },
     half: () => { ED.p.half = el.dataset.h; $$('[data-act="half"]').forEach(b => b.setAttribute("aria-pressed", b === el)); preview(); },
-    "seed-order": orderSheet,
+    "seed-order": () => orderSheet(),
+    quick: () => { W = {quick:true, q:(W && W.q) || null}; setup(1); },
+    "qs-n": () => { W.q.n = clamp(W.q.n + +el.dataset.d, 1, 48); $("#qs-n").textContent = W.q.n; },
+    "qs-size": () => { W.q.size = +el.dataset.i; $$('[data-act="qs-size"]').forEach(b => b.setAttribute("aria-pressed", b === el)); },
+    "qs-prep": () => { W.q.prep = +el.dataset.v; $$('[data-act="qs-prep"]').forEach(b => b.setAttribute("aria-pressed", b === el)); },
+    "qs-done": () => { quickBeds(); finishSetup(); },
+    "steps-show": () => change(() => { delete P.hideSteps; }),
+    "steps-hide": () => change(() => { P.hideSteps = true; }, "Hidden. You’ll find the guide under the ? button."),
+    "nav-beds": () => { closeSheet(); view = "garden"; gardenView = "list"; render(); scrollTo(0, 0); toast("Tap a bed’s readiness to change it, or mark it Planted"); },
+    "nav-map": () => { closeSheet(); view = "garden"; gardenView = "map"; P.tick = Object.assign(P.tick || {}, {map:true}); save(); render(); scrollTo(0, 0); },
+    "help-tab": () => { helpTab = el.dataset.t; render(); },
+    "start-guide": () => { closeSheet(); view = "help"; render(); },
+    start: () => { W = {}; setup(0); },
+    packet: () => packetSheet(),
+    "pk-edit": () => packetSheet({id:el.dataset.crop}),
+    "pk-kind": () => { ED.d.kind = el.dataset.k; $$('[data-act="pk-kind"]').forEach(b => b.setAttribute("aria-pressed", b === el)); $("#pk-har-l").textContent = ED.d.kind === "flower" ? "Flowers" : "Harvest"; pkSum(); },
+    "pk-m": () => { const f = el.dataset.f, m = +el.dataset.m, a = ED.d[f]; const i = a.indexOf(m); if(i >= 0) a.splice(i, 1); else a.push(m); el.setAttribute("aria-pressed", i < 0); pkSum(); },
+    "pk-save": savePacket,
+    "pk-cancel": () => { if(ED.back) orderSheet(ED.back.rows); else { closeSheet(); render(); } },
+    "so-packet": () => { const i = +el.closest("[data-row]").dataset.row, r = ED.rows[i]; const name = r.line.replace(/£\s*\d+(\.\d\d)?/g, "").replace(/\b\d+\s*(seeds?|sds)\b/gi, "").replace(/\s+x\s*\d+\b/i, "").trim(); packetSheet({name:name.charAt(0).toUpperCase() + name.slice(1), variety:r.variety, seeds:r.seeds || "", back:{rows:ED.rows, row:i}}); },
     log: () => logSheet(el.dataset.crop, el.dataset.id),
     remind: remindSheet,
     "rm-day": () => { P.remind = Object.assign(remind(), {day:+el.dataset.d}); save(); $$('[data-act="rm-day"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.d === el.dataset.d)); },
-    "rm-ics": remindICS,
+    "rm-ics": () => { P.tick = Object.assign(P.tick || {}, {remind:true}); save(); remindICS(); },
     "lg-unit": () => { ED.unit = el.dataset.u; $$("#lg-unit button").forEach(b => b.setAttribute("aria-pressed", b === el)); },
     "lg-save": () => logSave(!!el.dataset.more),
     "lg-del": () => { const id = el.dataset.id; change(() => { P.harvests = P.harvests.filter(h => h.id !== id); }, "Entry deleted"); logPlants(); },
@@ -1213,8 +1351,8 @@ document.addEventListener("click", e => {
     "so-read": () => { ED.rows = $("#so-text").value.split(/\n+/).map(readOrderLine).filter(Boolean); orderRows(); },
     "so-add": orderAdd,
     "por-std": () => { const id = el.dataset.crop, w = wantOf(id); change(() => { w.amt.por = stdPortion(CROP[id]); replanCrop(id); }, "Standard portion for " + CROP[id].name.toLowerCase()); },
-    "por-std-all": () => change(() => { P.wants.forEach(w => { w.amt.por = stdPortion(CROP[w.crop]); }); fillAll(); }, "Standard portions for every crop; beds refilled"),
-    amt: () => { const id = el.dataset.crop, w = wantOf(id); change(() => { w.amt[el.dataset.k] = +el.dataset.v; if(w.amt.weeks != null) delete w.amt.weeks; replanCrop(id); }); },
+    "por-std-all": () => change(() => { P.wants.forEach(w => { if(!CROP[w.crop].flower) w.amt.por = stdPortion(CROP[w.crop]); }); fillAll(); }, "Standard portions for every crop; beds refilled"),
+    amt: () => { const id = el.dataset.crop, w = wantOf(id); change(() => { w.amt[el.dataset.k] = +el.dataset.v; if(el.dataset.k === "n") w.amt.pw = 1; if(w.amt.weeks != null) delete w.amt.weeks; replanCrop(id); }); },
     "save-crop": saveCrop,
     del: () => { const id = ED.p.id, n = CROP[ED.p.crop].name; closeSheet(); change(() => { P.plants = P.plants.filter(p => p.id !== id); }, n + " removed"); },
     again: () => { const src = P.plants.find(x => x.id === el.dataset.id) || (ED && ED.p); const c = CROP[src.crop]; const s = addWeeks(datesOf(src).sow, c.succ || 4); const q = newPlant(src.crop, monthOf(s), parse(s).getFullYear() - P.year); q.half = parse(s).getDate() > 15 ? "b" : "a"; q.variety = src.variety || ""; q.amount = src.amount; change(() => { P.plants.push(q); placeAll(q, src.area || 0); }, "Next sowing of " + c.name.toLowerCase() + " added for " + fmt(datesOf(q).sow)); closeSheet(); },
@@ -1222,12 +1360,12 @@ document.addEventListener("click", e => {
     month: () => { gardenMonth = el.dataset.d; render(); },
     print: () => window.print(),
     region: () => { W = W || {}; setup(1); },
-    "region-pick": () => { const r = REGIONS.find(x => x[0] === el.dataset.r); P.region = r[0]; if(r[0] !== "custom"){ P.lf = P.year + "-" + r[2]; P.ff = P.year + "-" + r[3]; } save(); if(inSetup || (W && W.running)) setup(2); else { closeSheet(); render(); toast(r[0] === "custom" ? "Type your frost dates below" : "Frost dates set for " + r[1]); } },
+    "region-pick": () => { const r = REGIONS.find(x => x[0] === el.dataset.r); P.region = r[0]; if(r[0] !== "custom"){ P.lf = P.year + "-" + r[2]; P.ff = P.year + "-" + r[3]; } save(); if(W && W.quick) return quickSpace(); if(inSetup || (W && W.running)) setup(2); else { closeSheet(); render(); toast(r[0] === "custom" ? "Type your frost dates below" : "Frost dates set for " + r[1]); } },
     setup: () => { W = W || {}; if(+el.dataset.step === 1 && P.setupDone){ W = {running:true}; } setup(+el.dataset.step); },
-    people: () => { const n = +el.dataset.n, f = n / (P.people || 2); change(() => { P.people = n; P.wants.forEach(w => { w.amt.por = Math.max(5, Math.round(w.amt.por * f / 10) * 10); }); fillAll(); }, "Portions changed for " + plural(n, "person", "people") + "; beds refilled"); },
+    people: () => { const n = +el.dataset.n, f = n / (P.people || 2); change(() => { P.people = n; P.wants.forEach(w => { if(!CROP[w.crop].flower) w.amt.por = Math.max(5, Math.round(w.amt.por * f / 10) * 10); }); fillAll(); }, "Portions changed for " + plural(n, "person", "people") + "; beds refilled"); },
     finish: finishSetup, example,
     "beds-edit": openBedsEditor,
-    gview: () => { gardenView = el.dataset.v; try{ localStorage.setItem("allotment-simple:gview", gardenView); }catch(e){} mapSel = null; render(); },
+    gview: () => { if(el.dataset.v === "map"){ P.tick = Object.assign(P.tick || {}, {map:true}); save(); } gardenView = el.dataset.v; try{ localStorage.setItem("allotment-simple:gview", gardenView); }catch(e){} mapSel = null; render(); },
     "map-mode": () => { mapMode = el.dataset.m; render(); },
     "map-move": () => { mapMove = !mapMove; render(); },
     "map-zoom": () => { const i = clamp(ZOOMS.indexOf(mapZoom) + +el.dataset.d, 0, ZOOMS.length - 1); mapZoom = ZOOMS[i]; render(); },
@@ -1248,10 +1386,10 @@ document.addEventListener("click", e => {
     "ex-del": () => { const id = ED.p.id; const b = bedById(ED.bed); closeSheet(); change(() => { P.plants = P.plants.filter(p => p.id !== id); }, "Removed"); if(b) prepSheet(b); },
     "prep-next": () => { const b = bedById(el.dataset.bed); const i = Math.min(5, nextPrep(b) + 1); change(() => { b.prepLog = b.prepLog || {}; b.prepLog[i] = today; b.prep = i; }, b.name + ": " + PREP[i].name.toLowerCase()); },
     "sec-prep": () => { bedsIn(sectionById(el.dataset.sec)).forEach(b => { b.prep = +el.dataset.i; }); save(); refreshBedsEditor(); },
-    stock: () => { P.stock = P.stock || {}; P.stock[el.dataset.t] = Math.max(0, (P.stock[el.dataset.t] || 0) + +el.dataset.d); save(); $$(".stock").forEach(x => x.outerHTML = stockHTML()); if(!$("#sheet")) render(); },
+    stock: () => { P.tick = Object.assign(P.tick || {}, {trays:true}); P.stock = P.stock || {}; P.stock[el.dataset.t] = Math.max(0, (P.stock[el.dataset.t] || 0) + +el.dataset.d); save(); $$(".stock").forEach(x => x.outerHTML = stockHTML()); if(!$("#sheet")) render(); },
     "stock-edit": stockSheet,
     "routine-edit": routineSheet,
-    "beds-done": () => { closeSheet(); render(); },
+    "beds-done": () => { P.tick = Object.assign(P.tick || {}, {beds:true}); save(); closeSheet(); render(); },
     "sec-add": () => { addSection(); save(); refreshBedsEditor(); },
     "sec-del": () => { if(!confirmTwice(el, "Tap again to remove")) return; const id = el.dataset.sec; const gone = P.beds.filter(b => b.section === id).map(b => b.id); P.sections = P.sections.filter(s => s.id !== id); P.beds = P.beds.filter(b => b.section !== id); P.plants.forEach(p => { if(gone.includes(p.bed)) p.bed = ""; }); save(); refreshBedsEditor(); },
     "sec-size": () => { bedsIn(sectionById(el.dataset.sec)).forEach(b => { b.len = +el.dataset.l; b.wid = +el.dataset.w; }); save(); refreshBedsEditor(); },
@@ -1280,7 +1418,7 @@ document.addEventListener("change", e => {
   if(t.dataset.routine){ const R = R0(), id = t.dataset.routine, r = allRoutine().find(x => x.id === id); if(r.sug){ if(t.checked) R.on[id] = true; else delete R.on[id]; } else { if(t.checked) delete R.off[id]; else R.off[id] = true; } save(); t.closest("li").classList.toggle("off", !t.checked); render(); return; }
   if(t.dataset.revery){ const R = R0(), id = t.dataset.revery, c = R.custom.find(x => x.id === id); if(c) c.every = +t.value; else R.every[id] = +t.value; save(); render(); return; }
   if(t.dataset.skipcover){ const b = bedById(t.dataset.skipcover); b.skipCover = t.checked; if(t.checked && prepOf(b) === 1) b.prep = 2; save(); prepSheet(b); render(); return; }
-  if(t.dataset.stock){ P.stock[t.dataset.stock] = Math.max(0, Math.round(+t.value || 0)); save(); $$(".stock").forEach(x => x.outerHTML = stockHTML()); if(!$("#sheet")) render(); return; }
+  if(t.dataset.stock){ P.tick = Object.assign(P.tick || {}, {trays:true}); P.stock[t.dataset.stock] = Math.max(0, Math.round(+t.value || 0)); save(); $$(".stock").forEach(x => x.outerHTML = stockHTML()); if(!$("#sheet")) render(); return; }
   if(t.dataset.mapsize){ const v = Math.max(2, +t.value || 0); change(() => { P.map[t.dataset.mapsize] = v; }); return; }
   if(t.dataset.mf){ const o = mapObj(mapSel); change(() => { o[t.dataset.mf] = t.dataset.mf === "label" ? t.value.trim() : Math.max(0.2, +t.value || o[t.dataset.mf]); }); return; }
   if(t.dataset.secname){ const s = sectionById(t.dataset.secname); s.name = t.value.trim() || s.name; save(); return; }
@@ -1288,11 +1426,13 @@ document.addEventListener("change", e => {
   if(t.dataset.cvother){ setVariety(t.dataset.cvother, t.value.trim()); return; }
   if(t.dataset.sorow && ED && ED.rows){ const r = ED.rows[+t.closest("[data-row]").dataset.row], k = t.dataset.sorow; if(k === "use") r.use = t.checked; else if(k === "seeds") r.seeds = Math.max(0, Math.round(+t.value || 0)); else r[k] = t.value.trim(); if(k === "crop"){ t.closest(".so-row").classList.toggle("unmatched", !t.value); const u = t.closest(".so-row").querySelector('[data-sorow="use"]'); u.checked = !!t.value; r.use = !!t.value; } const add = $('#sheet [data-act="so-add"]'); if(add) add.disabled = !ED.rows.some(x => x.crop && x.use !== false); return; }
   if(t.dataset.seeds){ const w = wantOf(t.dataset.seeds); change(() => { const v = Math.max(0, Math.round(+t.value || 0)); if(v) w.seeds = v; else delete w.seeds; }); return; }
+  if(t.dataset.fn){ const id = t.dataset.fn, w = wantOf(id), v = Math.round(+t.value || 0); if(v > 0) change(() => { w.amt.n = v; w.amt.pw = 1; replanCrop(id); }); return; }
   if(t.dataset.por){ const id = t.dataset.por, w = wantOf(id), v = Math.max(5, +t.value || 0); change(() => { w.amt.por = v; replanCrop(id); }); return; }
   if(t.dataset.bsun){ const b = bedById(t.dataset.bsun); change(() => { b.sun = t.value; }); return; }
   if(t.id === "s-name"){ change(() => P.name = t.value.trim() || "My plot", "Saved"); return; }
   if(t.id === "s-year"){ const y = +t.value; if(y > 2000){ change(() => { const dy = y - P.year; P.year = y; P.lf = (+P.lf.slice(0, 4) + dy) + P.lf.slice(4); P.ff = (+P.ff.slice(0, 4) + dy) + P.ff.slice(4); }, "Plan moved to " + y); } return; }
   if(t.id === "s-lf" || t.id === "s-ff"){ if(t.value) change(() => { P[t.id === "s-lf" ? "lf" : "ff"] = t.value; }, "Frost date saved: sowing dates updated"); return; }
+  if(ED && ED.type === "packet" && t.closest("#sheet")){ pkSum(); return; }
   if(t.id === "rm-hour"){ P.remind = Object.assign(remind(), {hour:+t.value}); save(); return; }
   if(t.id === "lg-crop"){ ED.plant = ""; logPlants(); return; }
   if(ED && ED.type === "existing" && t.closest("#sheet")){ if(t.id === "ex-crop"){ const c = CROP[t.value]; $("#ex-vlist").innerHTML = c ? varietiesOf(c.id).map(v => '<option value="' + esc(v.name) + '">').join("") : ""; } exPreview(); return; }
@@ -1310,6 +1450,7 @@ document.addEventListener("keydown", e => { if(e.key === "Escape" && $("#sheet")
   render();
   const hm = /[#&]sync=([a-z0-9-]+)/i.exec(location.hash);
   if(hm){ history.replaceState(null, "", location.pathname + location.search); await joinSync(hm[1]); }
+  else if(/[#&]guide\b/.test(location.hash)){ view = "help"; render(); }
   else if(!P.setupDone){ W = {}; setup(0); }
   setLook(getLook());
   pull(true);
