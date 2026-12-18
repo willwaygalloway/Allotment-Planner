@@ -136,7 +136,14 @@ const isCut = (c, a) => c.id in CUT_LEAF && (a && a.cut != null ? !!a.cut : CUT_
 function density(c, a){ if(isCut(c, a)) return 100; const row = c.sp >= 25 ? c.sp : 30; return 1e4 / (c.sp * row); }
 const multiOf = id => isCut(CROP[id], amtOf(id)) ? 4 : MULTI[id];
 const stdPortion = c => Math.max(5, Math.round(c.std * (P.people || 2) / 5) * 5);
-function defaultAmount(c){ if(c.flower) return {pw:1, n:10, por:0, use:0}; return {pw:c.eat[1], por:stdPortion(c), use:c.keep && c.uses.length ? 1 : 0}; }
+function defaultAmount(c){
+  if(c.flower) return {pw:1, n:10, por:0, use:0};
+  const a = {pw:c.eat[1], por:stdPortion(c), use:c.keep && c.uses.length ? 1 : 0};
+  /* storing for winter: pick the way of keeping it that lasts longest; most from the space: cut-and-come-again leaves */
+  if(P.goals && (P.goals.aims || []).includes("store") && c.uses.length){ let best = 0; c.uses.forEach((u, i) => { if(u[1] > (c.uses[best] || [0, 0])[1]) best = i; }); a.use = best + 1; }
+  if(P.goals && (P.goals.aims || []).includes("most") && c.id in CUT_LEAF) a.cut = 1;
+  return a;
+}
 /* the crop chooser's groups: easiest veg first, then cut flowers, then crops you added from a seed packet */
 const GROUPS = () => LEVELS.concat([["flowers", "Cut flowers", "For the vase: annuals, bulbs and tubers that flower all the more for being cut."]], CROPS.some(c => c.level === "own") ? [["own", "Your own crops", "Added from a seed packet."]] : []);
 function weeksOf(c, a){ if(a.use == null && a.weeks) return a.weeks; const u = a.use > 0 ? c.uses[a.use - 1] : null; return Math.min(52, c.fresh + (u ? Math.round(u[1] * 4.33) : 0)); }
@@ -382,27 +389,60 @@ function cropCard(w){
     harvestLine(c, w) + iss.slice(0, 4).map(x => '<p class="note small ' + (x[0] === "bad" ? "warn" : "") + '" style="margin-top:6px">' + esc(x[1]) + "</p>").join("") +
     (ps.length ? '<details class="cc-sow"><summary class="small">' + plural(ps.length, "sowing") + ": dates and beds</summary><ul class=\"plist compact\">" + ps.map((p, i) => { const d = datesOf(p); return '<li><button class="pcard" data-act="edit" data-id="' + p.id + '"><b>' + (bedById(p.bed) ? esc(whereText(p)) : "No space yet") + "</b>" + (p.pin || !p.m ? '<span class="flag">You placed it</span>' : "") + '<span class="when">Sow ' + fmt(d.sow) + (d.plant ? " · plant " + fmt(d.plant) : "") + " · " + (c.style === "bulk" ? "harvest " : "pick ") + fmtY(d.harvest) + " · clear " + fmtY(d.clear) + "</span></button></li>"; }).join("") + "</ul>" + (c.succ ? '<button class="btn small" data-act="again" data-id="' + ps[ps.length - 1].id + '">Add another sowing</button>' : "") + "</details>" : "") + "</div>";
 }
+/* how many crops you'll be picking each month: shows gaps like the hungry gap, with crops to fill them */
+function harvestMonths(){
+  const y = P.year, cnt = Array(12).fill(0), names = Array.from({length:12}, () => new Set());
+  P.plants.forEach(p => { const c = CROP[p.crop]; if(!c || c.gm || c.flower || !bedById(p.bed)) return; const d = datesOf(p); for(let m = 0; m < 12; m++){ const a = y + "-" + pad(m + 1) + "-01", z = y + "-" + pad(m + 1) + "-28"; if(d.harvest <= z && d.clear > a){ names[m].add(c.name); } } });
+  /* stored crops count too, for the months they keep */
+  (P.wants || []).forEach(w => { const c = CROP[w.crop]; if(!c || c.flower || !w.amt.pw || !(w.amt.use > 0)) return; const u = c.uses[w.amt.use - 1]; const last = P.plants.filter(p => p.crop === c.id && bedById(p.bed)).map(p => datesOf(p).clear).sort().pop(); if(!last || !u) return; for(let k = 0; k < Math.round(u[1]); k++){ const dt = parse(addDays(last, 30 * k)); if(dt.getFullYear() === y) names[dt.getMonth()].add(c.name + " (stored)"); else if(dt.getFullYear() === y + 1) names[dt.getMonth()].add(c.name + " (stored)"); } });
+  return names.map(s => Array.from(s));
+}
+function harvestCard(){
+  if(!P.plants.length || !(hasAim("balance") || hasAim("most") || hasAim("store"))) return "";
+  const hm = harvestMonths(), empty = hm.map((l, i) => l.length ? -1 : i).filter(i => i >= 0);
+  const fill = empty.length ? CROPS.filter(c => !c.gm && !c.flower && c.level !== "own" && !wantOf(c.id) && empty.some(m => c.huw.har.includes(m + 1)) && !((P.goals || {}).exp === "new" && c.level === "skill")).map(c => ({c, n:empty.filter(m => c.huw.har.includes(m + 1)).length + (c.level === "easy" ? 0.5 : 0)})).sort((a, b) => b.n - a.n).slice(0, 4) : [];
+  return '<div class="card harvest-card"><div class="card-h"><h3>Harvest through the year</h3><span class="small muted">' + (12 - empty.length) + " of 12 months</span></div>" +
+    '<div class="hm-strip">' + hm.map((l, i) => '<div class="hm' + (l.length ? "" : " none") + '" title="' + esc(MONTH[i] + ": " + (l.length ? l.join(", ") : "nothing to pick")) + '"><b>' + l.length + "</b><span>" + MON[i] + "</span></div>").join("") + "</div>" +
+    '<p class="small muted" style="margin-top:6px">How many of your crops you’ll be picking, or eating from store, each month.</p>' +
+    (empty.length ? '<p class="small" style="margin-top:8px"><b>Nothing to pick in ' + esc(empty.map(i => MON[i]).join(", ")) + ".</b>" + (empty.some(i => i === 3 || i === 4) ? " April and May are the “hungry gap”, when winter crops end and summer ones aren’t ready." : "") + (fill.length ? " These would help:" : "") + "</p>" + (fill.length ? '<div class="chips" style="margin-top:6px">' + fill.map(x => '<button class="chip" data-act="hm-add" data-crop="' + x.c.id + '">+ ' + esc(x.c.name) + "</button>").join("") + "</div>" : "") : '<p class="small" style="margin-top:8px">Something to pick every month of the year.</p>') + "</div>";
+}
 function viewCrops(){
   const ws = P.wants || [], st = STAGES_PLOT.find(s => s[0] === (P.stage || 3));
   const need = ws.reduce((a, w) => a + amountPlan(CROP[w.crop], w.amt).area, 0), have = totalArea(), ready = readyArea();
   const unplaced = P.plants.filter(p => !bedById(p.bed)).length, dirty = P.plants.some(p => p.m && !bedById(p.bed));
   return '<div class="hero"><div><p class="eyebrow">' + P.year + ' growing season</p><h1>What you’ll grow</h1></div><div class="row"><button class="btn" data-act="seed-order">Seed order</button><button class="btn primary" data-act="wants">+ Choose crops</button></div></div>' +
     '<div class="card crops-top"><div class="row" style="align-items:center;gap:8px"><span class="label" style="margin:0">Cooking for</span><div class="chips">' + [1, 2, 3, 4, 5, 6].map(n => '<button class="chip" data-act="people" data-n="' + n + '" aria-pressed="' + ((P.people || 2) === n) + '">' + n + (n === 6 ? "+" : "") + "</button>").join("") + "</div></div>" +
-    (st ? '<p class="small" style="margin-top:10px"><b>' + esc(st[1]) + ".</b> " + esc(st[2]) + ' <button class="btn small ghost" data-act="stage-edit">Change</button></p>' : "") +
+    '<p class="small" style="margin-top:10px"><b>Your goals:</b> ' + esc(goalsText()) + ' <button class="btn small ghost" data-act="goals-edit">Change</button></p>' +
+    (st && !P.goals ? '<p class="small" style="margin-top:6px"><b>' + esc(st[1]) + ".</b> " + esc(st[2]) + ' <button class="btn small ghost" data-act="stage-edit">Change</button></p>' : "") +
     (ws.some(w => !CROP[w.crop].flower && w.amt.por !== stdPortion(CROP[w.crop])) ? '<p class="small" style="margin-top:6px">Some portions are your own sizes. <button class="btn small ghost" data-act="por-std-all">Use standard portions for all</button></p>' : "") +
     (ws.length ? '<div class="space-bar"><div><small>Space you need</small><b>' + r1(need) + ' m²</b></div><div><small>Beds ready</small><b>' + r1(ready) + ' m²</b></div><div><small>All your beds</small><b>' + r1(have) + " m²</b></div></div>" +
       '<p class="small ' + (need > have * 1.5 ? "bad" : "muted") + '">' + (need <= ready ? "Fits in the beds you have ready." : need <= have * 1.5 ? "Beds are shared through the year as one crop follows another, so this can fit even when it’s more than the area. The planner uses ready beds first." : "That’s a lot more than your beds hold. Eat fewer meals of the space-hungry crops (potatoes, squash, onions), or add beds.") + "</p>" +
       '<div class="row" style="margin-top:10px"><button class="btn' + (dirty || !P.plants.length ? " primary" : "") + '" data-act="fill">' + (P.plants.some(p => p.m) ? "Fill my beds again" : "Put these in my beds") + '</button><button class="btn ghost" data-act="nav" data-view="garden">See the beds</button></div>' +
-      (unplaced ? '<p class="note warn small" style="margin-top:10px">' + plural(unplaced, "sowing") + " didn’t fit. Eat a little less of something, get another bed ready, or open the sowing and pick a space.</p>" : "") : "") + "</div>" +
+      (unplaced ? '<p class="note warn small" style="margin-top:10px">' + plural(unplaced, "sowing") + " didn’t fit. Eat a little less of something, get another bed ready, or open the sowing and pick a space.</p>" : "") : "") + "</div>" + harvestCard() +
     (ws.length ? ws.slice().sort((a, b) => CROP[a.crop].name.localeCompare(CROP[b.crop].name)).map(cropCard).join("") : '<div class="card empty"><h2>Choose what to grow</h2><p>Start with what you like to eat. The planner works out how much of each to grow, then fills your beds.</p><button class="btn primary big" data-act="wants">Choose crops</button></div>');
 }
 /* the crop chooser: easy crops first, the rest tucked away in year 1 */
+const LEVEL_TAG = {easy:"easy", try:"a bit more care", skill:"for confident growers"};
+function cropTile(c, why){
+  const sub = why || (c.flower ? "flowers " + monthSpan(c.huw.har) : {pick:"pick over weeks", bulk:"harvest and store", ground:"lift as needed"}[c.style]) + (c.succ ? " · sow every few weeks" : "");
+  return '<button class="tile" data-act="want-toggle" data-crop="' + c.id + '" data-q="' + esc((c.name + " " + (FAMILIES[c.fam] || "")).toLowerCase()) + '" aria-pressed="' + !!ED.picks[c.id] + '"><span class="dot fam-' + c.fam + '"></span><span>' + esc(c.name) + '<small class="muted" style="display:block;font-weight:400">' + esc(sub) + "</small>" + (c.level && LEVEL_TAG[c.level] && c.level !== "easy" ? '<small class="lvl lvl-' + c.level + '">' + LEVEL_TAG[c.level] + "</small>" : "") + "</span></button>";
+}
+/* the crop chooser: suggested for you first, then everything by type, with how easy each is on the crop */
 function wantsSheet(){
+  const first = !(P.wants || []).length, g = P.goals || null, sug = suggestions(), sugIds = sug.map(x => x.c.id);
   ED = {type:"wants", picks:Object.fromEntries((P.wants || []).map(w => [w.crop, true]))};
-  const stage = P.stage || 3;
-  const groups = GROUPS().map((L, i) => { const cs = CROPS.filter(c => c.level === L[0]).sort((a, b) => a.name.localeCompare(b.name)); const open = stage >= 3 || i < stage || i >= LEVELS.length;
-    return '<details class="level"' + (open ? " open" : "") + '><summary><h3>' + esc(L[1]) + (!open ? ' <small class="muted">' + (stage === 1 ? "maybe next year" : "when you’re ready") + "</small>" : "") + '</h3></summary><p class="small muted" style="margin:2px 0 8px">' + esc(L[2]) + '</p><div class="tiles">' + cs.map(c => '<button class="tile" data-act="want-toggle" data-crop="' + c.id + '" data-q="' + esc((c.name + " " + FAMILIES[c.fam]).toLowerCase()) + '" aria-pressed="' + !!ED.picks[c.id] + '"><span class="dot fam-' + c.fam + '"></span><span>' + esc(c.name) + '<small class="muted" style="display:block;font-weight:400">' + esc((c.flower ? "flowers " + monthSpan(c.huw.har) : {pick:"pick over weeks", bulk:"harvest and store", ground:"lift as needed"}[c.style]) + (c.succ ? " · sow every few weeks" : "")) + "</small></span></button>").join("") + "</div></details>"; }).join("");
-  sheet("What would you like to grow?", '<p style="margin-bottom:10px">Tap the crops you’d like to grow. Next you’ll say how much you eat, and the planner works out the space.' + (stage === 1 ? " In your first year, 6–10 easy crops is plenty." : "") + '</p><div class="field"><label for="q">Search</label><input type="search" id="q" placeholder="e.g. beans, kale, sweet peas" autocomplete="off"></div>' + groups + '<div class="own-add"><p class="small">Not in the list? Shallots from seed, an unusual flower, something from a seed swap…</p><button class="btn" data-act="packet">+ Add your own from the seed packet</button></div>', '<span class="small muted" id="pick-n">' + plural(Object.keys(ED.picks).length, "crop") + ' chosen</span><span style="flex:1"></span><button class="btn primary" data-act="wants-done">Done</button>', true);
+  if(first && g && (g.aims || []).length) sugIds.forEach(id => { ED.picks[id] = true; });
+  const hideHard = g && g.exp === "new";
+  const typeOf = c => c.level === "own" ? "own" : c.fam;
+  const groups = TYPES.concat(CROPS.some(c => c.level === "own") ? [["own", "Your own crops"]] : []).map(T => {
+    const cs = CROPS.filter(c => !c.gm && typeOf(c) === T[0] && !sugIds.includes(c.id)).sort((a, b) => a.name.localeCompare(b.name)); if(!cs.length) return "";
+    const easy = cs.filter(c => !hideHard || c.level !== "skill"), hard = hideHard ? cs.filter(c => c.level === "skill") : [];
+    return '<details class="level"' + (T[0] === "flowers" && g && (g.aims || []).length && !(g.aims || []).some(a => ["flowers", "wildlife", "kids"].includes(a)) ? "" : " open") + '><summary><h3>' + esc(T[1]) + ' <small class="muted">' + cs.length + '</small></h3></summary><div class="tiles">' + easy.map(c => cropTile(c)).join("") + "</div>" + (hard.length ? '<details class="hard"><summary class="small">' + plural(hard.length, "trickier crop") + ' for later</summary><div class="tiles">' + hard.map(c => cropTile(c)).join("") + "</div></details>" : "") + "</details>";
+  }).join("");
+  const sugBlock = '<div class="sug"><div class="sug-h"><h3>Suggested for you</h3>' + (g ? '<span class="small muted">Based on ' + esc(aims().map(a => AIM_SHORT[a]).join(", ") || "your answers") + ' · <button class="linkish" data-act="goals-edit">Change</button></span>' : '<button class="linkish small" data-act="goals-edit">Tell it what you want from your plot</button>') + "</div>" +
+    (first && g && (g.aims || []).length ? '<p class="small muted" style="margin:4px 0 8px">These are ticked to start you off. Untick any you don’t fancy, and add others below.</p>' : '<p class="small muted" style="margin:4px 0 8px">' + (g ? "Tap any you’d like to add." : "Popular, easy crops. Answer a few questions for suggestions that suit you.") + "</p>") +
+    '<div class="tiles">' + sug.map(x => cropTile(x.c, x.why)).join("") + "</div></div>";
+  sheet("What would you like to grow?", '<p style="margin-bottom:10px">Next you’ll say how much you eat, and the planner works out the space.' + ((g && g.exp === "new") || P.stage === 1 ? " In your first year, 6–10 crops is plenty." : "") + '</p><div class="field"><label for="q">Search</label><input type="search" id="q" placeholder="e.g. beans, kale, sweet peas" autocomplete="off"></div>' + sugBlock + '<p class="label" style="margin:18px 0 6px">Everything else</p>' + groups + '<div class="own-add"><p class="small">Not in the list? Shallots from seed, an unusual flower, something from a seed swap…</p><button class="btn" data-act="packet">+ Add your own from the seed packet</button></div>', '<span class="small muted" id="pick-n">' + plural(Object.keys(ED.picks).length, "crop") + ' chosen</span><span style="flex:1"></span><button class="btn primary" data-act="wants-done">Done</button>', true);
 }
 function wantsDone(){
   const picks = ED.picks; const before = (P.wants || []).map(w => w.crop);
@@ -931,6 +971,7 @@ function viewMore(){
     '<div class="card"><h3>Look</h3><p class="small muted" style="margin:4px 0 12px">Choose how the planner looks on this device. Your plan stays the same.</p><div class="looks">' + LOOKS.map(l => '<button class="look-opt" data-act="look" data-look="' + l[0] + '" aria-pressed="' + (getLook() === l[0]) + '"><span class="look-sw look-' + l[0] + '" aria-hidden="true"><i></i><i></i><i></i></span><b>' + l[1] + '</b><span class="small muted">' + l[2] + '</span></button>').join("") + '</div></div>' +
     syncCard() +
     '<div class="card"><h3>Keep your plan safe</h3><p class="small" style="margin:6px 0 12px">Your plan saves itself in this browser. To use it on another device, or to keep a copy, save a plan file and open it there.' + (window.showSaveFilePicker ? " On this computer you can also link a file so every change is saved into it." : "") + '</p><div class="row"><button class="btn" data-act="file-save">Save plan file</button><button class="btn" data-act="file-open">Open plan file</button>' + (window.showSaveFilePicker ? '<button class="btn" data-act="file-link">' + (LINK.handle ? "Linked: " + esc(LINK.name) : "Link a plan file") + "</button>" : "") + '</div></div>' +
+    '<div class="card"><div class="card-h"><h3>What you want from your plot</h3><button class="btn small" data-act="goals-edit">Change</button></div><p class="small">' + esc(goalsText()) + (P.goals && P.goals.exp ? " · " + esc((EXP.find(x => x[0] === P.goals.exp) || [])[1] || "") + " grower" : "") + (P.goals && P.goals.time ? " · " + esc(((TIME.find(x => x[0] === P.goals.time) || [])[1] || "").toLowerCase()) : "") + "</p></div>" +
     inboxCard() +
     (FB_URL ? '<div class="card"><h3>Feedback and ideas</h3><p class="small" style="margin:4px 0 10px">Found a problem, or wish the planner did something? Send a message to the person who runs it.</p><div class="row"><button class="btn small" data-act="feedback" data-k="bug">Report a problem</button><button class="btn small" data-act="feedback" data-k="idea">Suggest a feature</button></div></div>' : "") +
     '<div class="card"><h3>Weekly reminder</h3>' + remindHTML() + "</div>" +
@@ -1059,10 +1100,94 @@ function openBedsEditor(){ ED = {type:"beds"}; if(!P.sections.length) addSection
 
 /* ---------- setup ---------- */
 const STEPS_N = 5;
+/* ---------- the opening questions: what you want from your plot, and a bit about you ---------- */
+const EXP = [["new", "New to it", "this is my first go"], ["some", "A few seasons", "I know the basics"], ["lots", "Lots", "I’ve grown veg for years"]];
+const TIME = [["little", "An hour or two a week"], ["some", "Half a day a week"], ["lots", "Most weekends and evenings"]];
+const aims = () => (P.goals && P.goals.aims) || [];
+const hasAim = a => aims().includes(a);
+function goalsSheet(step, edit){
+  const g = W.g = W.g || JSON.parse(JSON.stringify(P.goals || {aims:[], exp:"", time:"", people:P.people || 2}));
+  W.editGoals = !!edit;
+  if(step === 1) return sheet(edit ? "What you want from your plot" : "Welcome", (edit ? "" : '<p style="margin-bottom:6px">Plan your allotment or veg beds: what to grow, how much, where it goes, and when to sow, plant and pick.</p>') +
+    '<p class="label" style="margin:10px 0 4px">What do you most want from your plot?</p><p class="small muted" style="margin-bottom:10px">Pick as many as you like. The planner suggests crops to suit, and you can change this later.</p>' +
+    '<div class="aim-grid">' + AIMS.map(a => '<button class="aim" data-act="g-aim" data-a="' + a[0] + '" aria-pressed="' + g.aims.includes(a[0]) + '"><b>' + esc(a[1]) + "</b><span>" + esc(a[2]) + "</span></button>").join("") + "</div>",
+    (edit ? '<button class="btn" data-act="close">Cancel</button>' : '<button class="btn ghost" data-act="g-skip">Skip these questions</button>') + '<span style="flex:1"></span><button class="btn primary" data-act="g-step" data-s="2">Next</button>');
+  return sheet("A bit about you",
+    '<p class="label" style="margin-bottom:8px">Have you grown veg before?</p><div class="chips" style="margin-bottom:16px">' + EXP.map(x => '<button class="chip stage-chip" data-act="g-exp" data-v="' + x[0] + '" aria-pressed="' + (g.exp === x[0]) + '"><span><b>' + x[1] + '</b><small style="display:block;font-weight:400">' + x[2] + "</small></span></button>").join("") + "</div>" +
+    '<p class="label" style="margin-bottom:8px">How much time can you give it, in the growing season?</p><div class="chips" style="margin-bottom:16px">' + TIME.map(x => '<button class="chip" data-act="g-time" data-v="' + x[0] + '" aria-pressed="' + (g.time === x[0]) + '">' + x[1] + "</button>").join("") + "</div>" +
+    '<p class="label" style="margin-bottom:8px">How many people are you growing for?</p><div class="chips">' + [1, 2, 3, 4, 5, 6].map(n => '<button class="chip" data-act="g-people" data-n="' + n + '" aria-pressed="' + (g.people === n) + '">' + n + (n === 6 ? "+" : "") + "</button>").join("") + "</div>",
+    '<button class="btn" data-act="g-step" data-s="1">Back</button><span style="flex:1"></span><button class="btn primary" data-act="g-done">' + (edit ? "Save" : "Next") + "</button>");
+}
+function goalsDone(){
+  const g = W.g, edit = W.editGoals; P.goals = {aims:g.aims, exp:g.exp, time:g.time, people:g.people || 2};
+  if(!P.wants.length || !edit) P.people = P.goals.people;
+  save(); W.g = null;
+  if(edit){ W = null; closeSheet(); render(); toast("Saved. Tap + Choose crops to see suggestions for these goals."); return; }
+  setup(0);
+}
+const AIM_SHORT = {most:"most food", balance:"balanced supply", store:"storing", save:"saving money", easy:"keeping it easy", flowers:"cut flowers", kids:"children", wildlife:"wildlife"};
+/* one specific reason a crop suits these goals, most telling first */
+function reasonFor(c, A){
+  const har = c.huw.har, winter = [11, 12, 1, 2].filter(m => har.includes(m)).length >= 3, gap = har.includes(4) || har.includes(5);
+  const r = [];
+  if(A.includes("flowers") && c.flower) r.push("for cutting");
+  if(A.includes("kids") && KIDS.includes(c.id)) r.push("fun to grow");
+  if(A.includes("wildlife") && WILDLIFE.includes(c.id)) r.push("good for bees");
+  if(A.includes("store") && c.keep > 0) r.push("stores " + (c.keep >= 6 ? "for months" : "well"));
+  if((A.includes("balance") || A.includes("most")) && gap && !c.flower) r.push("picks in the hungry gap");
+  if((A.includes("balance") || A.includes("most")) && winter && !c.flower) r.push("picks through winter");
+  if(A.includes("most") && c.id in CUT_LEAF) r.push("cut again and again");
+  if(A.includes("save") && VALUE.includes(c.id)) r.push("dear to buy");
+  if(A.includes("most") && (c.eat[3] || 0) >= 8) r.push("big harvests for the space");
+  if(A.includes("most") && c.hw >= 10 && !c.flower) r.push("crops for " + Math.round(c.hw / 4.3) + " months");
+  if((A.includes("easy") || (P.goals || {}).exp === "new") && c.level === "easy") r.push("easy to grow");
+  if(A.includes("balance") && !c.flower) r.push("picks " + monthSpan(har));
+  return r[0] || "a good all-rounder";
+}
+const goalsText = () => { const a = aims().map(x => (AIMS.find(y => y[0] === x) || [])[1]).filter(Boolean); return a.length ? a.join(", ") : "Not set"; };
+
+/* a starter set of crops to suit the goals, time and experience: each with the reason it's there */
+const REASON = {most:"big harvests for the space", balance:"", store:"stores well", save:"dear to buy", easy:"easy to grow", flowers:"for cutting", kids:"fun to grow", wildlife:"good for bees"};
+const ONE_OF = [["potato-early", "potato-second", "potato-main"], ["onions-sets", "onions-seed"], ["courgettes", "squash-summer"], ["bean-bush", "bean-climbing"], ["cabbage-spring", "cabbage-summer", "cabbage-winter"], ["psb-early", "psb-summer"], ["cauliflower", "cauliflower-winter"]];
+function cropScore(c){
+  const g = P.goals || {}, A = g.aims || [], why = []; let sc = POPULAR.includes(c.id) ? 1.5 : 0;
+  const stores = c.keep > 0, freezes = (c.uses || []).some(u => u[1] >= 6), herb = c.fam === "herbs";
+  /* herbs and other small-quantity crops are welcome, but they don't feed you */
+  if((A.includes("most") || A.includes("balance") || A.includes("store")) && herb && !A.includes("save")) sc -= 3;
+  if(A.includes("most")){ sc += Math.min(c.eat[3] || 2, 10) / 3 + (c.hw >= 8 ? 1 : 0) + (c.id in CUT_LEAF ? 2 : 0) + (c.eat[2] >= 20 ? 1 : 0); if((c.eat[3] || 0) >= 6 || c.id in CUT_LEAF) why.push(REASON.most); }
+  if(A.includes("balance")) sc += (c.eat[2] >= 20 ? 1.5 : 0) + (c.huw.har.length >= 6 ? 1 : 0);
+  if(A.includes("store")){ if(stores){ sc += 8; why.unshift(REASON.store); } else if(freezes) sc += 1; else sc -= 2; }
+  if(A.includes("save") && VALUE.includes(c.id)){ sc += 4; why.push(REASON.save); }
+  if(A.includes("kids") && KIDS.includes(c.id)){ sc += 4; why.unshift(REASON.kids); }
+  if(A.includes("wildlife") && WILDLIFE.includes(c.id)){ sc += 4; why.push(REASON.wildlife); }
+  if(A.includes("flowers") && c.flower){ sc += 5; why.unshift(REASON.flowers); }
+  if(A.includes("easy") || g.time === "little"){ sc += c.level === "easy" ? 3 : c.level === "skill" ? -6 : -1; if(c.level === "easy") why.push(REASON.easy); }
+  if(g.exp === "new"){ sc += c.level === "easy" ? 2 : c.level === "skill" ? -8 : -3; } else if(g.exp === "some" && c.level === "skill") sc -= 3;
+  if(c.flower && !A.some(a => ["flowers", "wildlife", "kids"].includes(a))) sc -= 20;
+  return {sc, why};
+}
+function suggestions(){
+  const g = P.goals || {}, A = g.aims || [];
+  const n = (g.time === "little" || A.includes("easy") ? 7 : g.time === "lots" ? 14 : 10) + (A.includes("flowers") ? 3 : 0);
+  const pool = CROPS.filter(c => !c.gm && c.level !== "own").map(c => Object.assign({c}, cropScore(c))), out = [], months = new Set(), fams = {};
+  while(out.length < n){
+    let best = null;
+    pool.forEach(x => { if(out.includes(x) || ONE_OF.some(set => set.includes(x.c.id) && out.some(o => set.includes(o.c.id)))) return;
+      const newM = x.c.huw.har.filter(m => !months.has(m)).length;
+      const v = x.sc - (fams[x.c.fam] || 0) * (A.includes("balance") ? 3 : 1.5) + (A.includes("balance") || A.includes("most") ? newM * 0.6 : 0) + (x.c.huw.har.some(m => [4, 5].includes(m)) && !months.has(4) && (A.includes("balance") || A.includes("most")) ? 2 : 0);
+      if(!best || v > best.v) best = {x, v, newM}; });
+    if(!best || best.v < -5) break;
+    const x = best.x; out.push(x); x.c.huw.har.forEach(m => months.add(m)); fams[x.c.fam] = (fams[x.c.fam] || 0) + 1;
+    if(A.includes("balance") && x.c.huw.har.some(m => [4, 5].includes(m)) && !x.why.length) x.why.push("picks in the hungry gap");
+  }
+  return out.map(x => ({c:x.c, why:reasonFor(x.c, A)}));
+}
+
 function setup(step){
   W = W || {};
+  if(step === 0 && !P.goals && !W.skipGoals && !W.g) return goalsSheet(1);
   const bar = '<div class="steps">' + Array.from({length:STEPS_N}, (_, i) => '<i class="' + (i <= step ? "on" : "") + '"></i>').join("") + "</div>";
-  if(step === 0) return sheet("Welcome", '<p style="margin-bottom:16px">Plan your allotment or veg beds: what to grow, how much, where it goes, and when to sow, plant and pick. Use it before you’ve dug a thing, and keep using it once the seeds arrive.</p><div class="start-opts"><button class="start-opt primary" data-act="quick"><b>Quick start</b><span>Where you are and roughly how many beds. About a minute. Add the details later.</span></button><button class="start-opt" data-act="setup" data-step="1"><b>Full set-up</b><span>Bed by bed: sizes, how ready they are, what’s growing now, your seed trays. About five minutes.</span></button></div><div class="row" style="margin-top:14px"><button class="btn" data-act="example">See an example plan</button><button class="btn" data-act="start-guide">Read the guide first</button><button class="btn ghost" data-act="file-open">Open a plan file</button></div><p class="small muted" style="margin-top:12px">The example is Huw Richards’ one-bed plan: one bed, two halves, six crops in a year.</p>');
+  if(step === 0) return sheet(P.goals ? "How would you like to start?" : "Welcome", '<p style="margin-bottom:16px">' + (P.goals ? (P.goals.exp === "lots" ? "You know your plot, so the full set-up may suit you, but you can always start quick." : "Start quick: you can plan before you’ve dug a thing, and add the details once the seeds arrive.") : "Plan your allotment or veg beds: what to grow, how much, where it goes, and when to sow, plant and pick. Use it before you’ve dug a thing, and keep using it once the seeds arrive.") + '</p><div class="start-opts"><button class="start-opt primary" data-act="quick"><b>Quick start</b><span>Where you are and roughly how many beds. About a minute. Add the details later.</span></button><button class="start-opt" data-act="setup" data-step="1"><b>Full set-up</b><span>Bed by bed: sizes, how ready they are, what’s growing now, your seed trays. About five minutes.</span></button></div><div class="row" style="margin-top:14px"><button class="btn" data-act="example">See an example plan</button><button class="btn" data-act="start-guide">Read the guide first</button><button class="btn ghost" data-act="file-open">Open a plan file</button></div><p class="small muted" style="margin-top:12px">The example is Huw Richards’ one-bed plan: one bed, two halves, six crops in a year.</p>');
   if(step === 1) return sheet("Where do you grow?", bar + '<p style="margin-bottom:12px">This sets your frost dates, which move every sowing date earlier or later.</p><div class="region-list">' + REGIONS.map(r => '<button class="chip" data-act="region-pick" data-r="' + r[0] + '" aria-pressed="' + (P.region === r[0]) + '"><span>' + esc(r[1]) + "</span>" + (r[0] !== "custom" ? "<small>last frost ~" + fmt(P.year + "-" + r[2]) + "</small>" : "") + "</button>").join("") + "</div>", '<button class="btn" data-act="setup" data-step="0">Back</button>');
   if(step === 2) return sheet("How long have you had your plot?", bar + '<p style="margin-bottom:12px">Most people don’t get a whole plot growing in the first year, and that’s fine. This decides which crops the planner suggests first.</p>' + stageHTML(), '<button class="btn" data-act="setup" data-step="1">Back</button>');
   if(step === 3){ if(!P.sections.length) addSection(); save(); ED = {type:"beds"}; return sheet("Your beds", bar + '<p style="margin-bottom:12px">Group your beds into sections, the way they’re laid out on the plot: Section 1 has beds 1A, 1B, 1C…, Section 2 has 2A, 2B… Pick a size for a whole section at once, then change any bed that’s different.</p>' + ((P.stage || 3) === 1 ? '<p class="note small" style="margin-bottom:12px">Include the beds you’ll make later and mark them “Needs clearing”. The planner fills ready beds first, and the To do list shows what to clear and when.</p>' : "") + '<div id="beds-editor">' + bedsEditorHTML() + "</div>", '<button class="btn" data-act="setup" data-step="2">Back</button><span style="flex:1"></span><button class="btn primary" data-act="setup" data-step="4">Next</button>', true); }
@@ -1095,7 +1220,7 @@ function nextSteps(){
     ["seeds", "Add your seed order", (P.wants || []).some(w => w.seeds || (w.packets || []).length), "seed-order"],
     ["remind", "Get a weekly reminder on your phone", !!t.remind, "remind"],
     ["map", "Draw your plot map (if you like)", !!t.map, "nav-map"]
-  ];
+  ].filter(x => !((hasAim("easy") || (P.goals || {}).time === "little") && ["trays", "map"].includes(x[0]) && !x[2]));
 }
 function stepsCard(){
   if(P.hideSteps) return ""; const st = nextSteps(), done = st.filter(x => x[2]).length; if(done === st.length) return "";
@@ -1380,6 +1505,15 @@ document.addEventListener("click", e => {
     m: () => { ED.p.month = +el.dataset.m; ED.p.yr = yrFor(CROP[ED.p.crop], ED.p.month); ED.p.dates = {}; $$("#mchips .chip").forEach(b => b.setAttribute("aria-pressed", b === el)); $$("[data-date]").forEach(i => { if(!(ED.p.done || {})[i.dataset.date]) i.value = ""; }); preview(); },
     half: () => { ED.p.half = el.dataset.h; $$('[data-act="half"]').forEach(b => b.setAttribute("aria-pressed", b === el)); preview(); },
     "seed-order": () => orderSheet(),
+    "g-aim": () => { const a = el.dataset.a, l = W.g.aims, i = l.indexOf(a); if(i >= 0) l.splice(i, 1); else l.push(a); el.setAttribute("aria-pressed", i < 0); },
+    "g-exp": () => { W.g.exp = el.dataset.v; $$('[data-act="g-exp"]').forEach(b => b.setAttribute("aria-pressed", b === el)); },
+    "g-time": () => { W.g.time = el.dataset.v; $$('[data-act="g-time"]').forEach(b => b.setAttribute("aria-pressed", b === el)); },
+    "g-people": () => { W.g.people = +el.dataset.n; $$('[data-act="g-people"]').forEach(b => b.setAttribute("aria-pressed", b === el)); },
+    "g-step": () => goalsSheet(+el.dataset.s, W.editGoals),
+    "g-done": goalsDone,
+    "g-skip": () => { W.skipGoals = true; W.g = null; setup(0); },
+    "goals-edit": () => { W = {g:null}; goalsSheet(1, true); },
+    "hm-add": () => { const id = el.dataset.crop; change(() => { ensureWant(id); if(P.beds.length) replanCrop(id); }, CROP[id].name + " added"); },
     feedback: () => feedbackSheet(el.dataset.k),
     "fb-kind": () => { ED.kind = el.dataset.k; $$('[data-act="fb-kind"]').forEach(b => b.setAttribute("aria-pressed", b === el)); $("#fb-text").placeholder = FB_KINDS.find(x => x[0] === ED.kind)[2]; },
     "fb-send": () => sendFeedback(el),
@@ -1510,7 +1644,7 @@ document.addEventListener("change", e => {
   if(ED && ED.type === "crop" && t.closest("#sheet")) preview();
 });
 document.addEventListener("input", e => {
-  if(e.target.id === "q"){ const q = e.target.value.trim().toLowerCase(); $$("#sheet .tile[data-q]").forEach(t => t.hidden = q && !t.dataset.q.includes(q)); $$("#sheet .level").forEach(l => l.hidden = !$$(".tile", l).some(t => !t.hidden)); }
+  if(e.target.id === "q"){ const q = e.target.value.trim().toLowerCase(); $$("#sheet .tile[data-q]").forEach(t => t.hidden = q && !t.dataset.q.includes(q)); $$("#sheet .level, #sheet .sug").forEach(l => l.hidden = !$$(".tile", l).some(t => !t.hidden)); if(q) $$("#sheet details").forEach(d => { if($$(".tile", d).some(t => !t.hidden)) d.open = true; }); }
 });
 document.addEventListener("keydown", e => { if(e.key === "Escape" && $("#sheet")) closeSheet(); if((e.metaKey || e.ctrlKey) && e.key === "z" && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName)){ e.preventDefault(); undo(); } });
 

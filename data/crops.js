@@ -302,6 +302,25 @@ const STD = {"potato-early":200, "potato-second":200, "potato-main":200, "garlic
   "spring-onion":30, "shallots":40, "rocket":40, "mustards":40, "radish":40, "onions-sets":75, "onions-seed":75, "squash-winter":120};
 CROPS.forEach(c => { c.std = STD[c.id] || 80; });
 CROPS.forEach(c => { const f = FOOD[c.id] || ["pick", "", c.eat[2], []]; c.style = f[0]; c.portion = f[1]; c.fresh = f[2]; c.uses = f[3]; c.sun = SUN_FULL.includes(c.id) ? "full" : SUN_SHADE.includes(c.id) ? "shade" : "any"; });
+/* ---------- what people want from their plot (the opening questions) ----------
+   Used to suggest a starter set of crops. "Stores well", "big harvests" and "easy" come from the data
+   above; these lists cover the rest. VALUE: dear to buy in the shops, or poor when bought (salads, herbs,
+   beans, soft-skinned veg). KIDS: quick, big or fun. WILDLIFE: flowers bees and hoverflies use. */
+const AIMS = [
+  ["most", "Get the most food from my space", "Keep every bed busy through the seasons"],
+  ["balance", "A steady, balanced supply all year", "Something to pick every month, not one glut"],
+  ["store", "Food to store for winter", "Potatoes, onions, squash, roots and the freezer"],
+  ["save", "Save money", "Grow what’s dear to buy"],
+  ["easy", "Keep it easy", "Little time, few failures"],
+  ["flowers", "Flowers for cutting", "Bunches for the house"],
+  ["kids", "Fun to grow with children", "Quick, big and easy to pick"],
+  ["wildlife", "Help bees and wildlife", "Flowers among the veg"]
+];
+const VALUE = ["tomatoes","bean-climbing","bean-runner","bean-bush","courgettes","lettuce","rocket","mustards","spinach","chard","kale","peas","garlic","basil","coriander","parsley","dill","cucumbers","psb-early","psb-summer","fennel","pak-choi","spring-onion","calabrese","peppers","aubergine","celeriac","shallots"];
+const KIDS = ["radish","peas","fl-sunflower","potato-early","squash-winter","bean-runner","carrots","courgettes","tomatoes","fl-calendula","bean-broad"];
+const WILDLIFE = ["fl-calendula","fl-cornflower","fl-cosmos","fl-scabious","fl-sunflower","fl-ammi","fl-zinnia","bean-broad","bean-runner","fl-nigella"];
+/* the crop chooser's groups, by what things are (difficulty is shown on each crop instead) */
+const TYPES = [["salads", "Salads & leaves"], ["roots", "Roots"], ["legumes", "Peas & beans"], ["brassicas", "Cabbage family"], ["alliums", "Onions, leeks & garlic"], ["potatoes", "Potatoes"], ["cucurbits", "Courgettes, squash & cucumbers"], ["solanaceae", "Tomatoes, peppers & aubergines"], ["herbs", "Herbs"], ["other", "Other crops"], ["flowers", "Cut flowers"]];
 /* what to grow in each year of a new plot */
 const STAGES_PLOT = [
   [1, "Year 1: just taken it on", "Clear a few beds well rather than all of them badly. Grow easy staples in what you’ve cleared, and cover the rest with cardboard or sheeting so it’s ready next year."],

@@ -14,7 +14,7 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     const P = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__plan.P)));
 
     // set-up: Midlands, year 2, one section of four beds, ready; early sowing under cover
-    await page.click('[data-act="setup"][data-step="1"]'); await page.click("text=Midlands & East of England");
+    await page.click('[data-act="g-skip"]'); await page.click('[data-act="setup"][data-step="1"]'); await page.click("text=Midlands & East of England");
     await page.click('[data-act="stage"][data-n="2"]');
     await page.click('[data-act="sec-prep"][data-i="5"]');
     // bed 1A is already planted

@@ -19,6 +19,7 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     ok((await page.$$(".guide-sec")).length >= 10, "the full guide has its sections");
     await shot("2guide-full");
     await page.click('[data-act="start"]'); await page.waitForTimeout(300);
+    await page.click('[data-act="g-skip"]'); await page.waitForTimeout(200);
     await shot("3welcome");
 
     // quick start: region, then roughly how many beds

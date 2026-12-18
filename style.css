@@ -621,3 +621,26 @@ body{background:var(--paper)}
 .inbox li.done{opacity:.6}
 .ib-h{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
 .ib-text{white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:6px}
+
+/* ============ v12: opening questions, suggestions, harvest through the year ============ */
+.aim-grid{display:grid;grid-template-columns:1fr;gap:8px}
+@media (min-width:560px){.aim-grid{grid-template-columns:1fr 1fr}}
+.aim{appearance:none;text-align:left;display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;border:1px solid var(--rule-2);background:var(--sheet);color:var(--ink);font:inherit;cursor:pointer;position:relative;padding-right:42px}
+.aim b{font-size:16.5px}.aim span{font-size:14px;color:var(--ink-3)}
+.aim::after{content:"";position:absolute;right:14px;top:50%;width:20px;height:20px;margin-top:-10px;border-radius:6px;border:2px solid var(--rule-2)}
+.aim[aria-pressed="true"]{border-color:var(--leaf);box-shadow:0 0 0 2px var(--leaf)}
+.aim[aria-pressed="true"]::after{background:var(--leaf) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/14px no-repeat;border-color:var(--leaf)}
+.aim:focus-visible{outline:3px solid var(--frost);outline-offset:2px}
+.sug{padding:14px;border-radius:14px;background:var(--leaf-soft);margin-top:4px}
+.sug-h{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:space-between}
+.sug .tile{background:var(--sheet)}
+.lvl{display:inline-block;margin-top:3px;font-size:12px;font-weight:700;padding:0 7px;border-radius:999px;background:var(--warn-soft);color:var(--warn)}
+.lvl-skill{background:var(--alert-soft);color:var(--alert)}
+details.hard{margin-top:8px}
+details.hard>summary{cursor:pointer;color:var(--ink-3)}
+details.hard .tiles{margin-top:8px}
+.hm-strip{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin-top:8px}
+.hm{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-radius:8px;background:var(--leaf-soft);color:var(--leaf)}
+.hm b{font-size:16px;line-height:1}.hm span{font-size:11px;color:var(--ink-2)}
+.hm.none{background:var(--alert-soft);color:var(--alert)}
+@media (max-width:520px){.hm-strip{grid-template-columns:repeat(6,1fr)}}
