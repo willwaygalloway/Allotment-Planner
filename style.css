@@ -644,3 +644,26 @@ details.hard .tiles{margin-top:8px}
 .hm b{font-size:16px;line-height:1}.hm span{font-size:11px;color:var(--ink-2)}
 .hm.none{background:var(--alert-soft);color:var(--alert)}
 @media (max-width:520px){.hm-strip{grid-template-columns:repeat(6,1fr)}}
+
+/* ============ v13: month dates, running late, plot maps ============ */
+.mdate{display:flex;gap:6px}
+.mdate select{min-width:0}
+.mdate select:first-of-type{flex:0 0 auto;width:auto}
+.mdate select:last-of-type{flex:1}
+.date-mode{font-weight:600}
+.late-card{border-left:5px solid var(--alert)}
+.late-item{padding:10px 0;border-top:1px solid var(--rule)}
+.late-item:first-of-type{border-top:0;padding-top:2px}
+.late-fixes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.late-fixes .btn{text-align:left;white-space:normal;height:auto;min-height:40px}
+.map-layer{margin-bottom:12px}
+.map-layer .seg.big button{font-size:16px;padding:10px 14px;min-height:46px}
+.map-layer p{margin-top:6px}
+.plotmap .future-fill{fill:var(--map-ground);stroke:none}
+.plotmap .mi.future .edge,.plotmap .mi.future>rect:first-child,.plotmap .mi.future>ellipse{stroke:#6A4C93;stroke-width:.07;stroke-dasharray:.18 .12;fill-opacity:.35}
+.plotmap .mi.future .bt{fill:#4A3470}
+.future-box{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex-basis:100%;padding:8px 10px;border:1px dashed #6A4C93;border-radius:10px;background:var(--sheet-2)}
+.future-box select{min-height:38px}
+.bed.future{border-style:dashed;border-color:#6A4C93}
+.planned-chip{--c:#6A4C93}
+.view-seg button{min-height:46px;font-size:16px}

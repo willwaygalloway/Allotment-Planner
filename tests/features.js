@@ -41,13 +41,13 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     await page.click('.what-card [data-act="ex-add"]');
     await page.selectOption("#ex-crop", "garlic");
     await page.fill("#ex-var", "Germidour");
-    await page.fill("#ex-planted", "2026-11-08");
+    await page.selectOption("#ex-planted-p", "e"); await page.selectOption("#ex-planted-m", "2026-11");
     await page.selectOption("#ex-where", "0:1");
     await shot("3existing");
     await page.click('[data-act="ex-again"]');
     await page.selectOption("#ex-crop", "bean-broad");
     await page.selectOption("#ex-where", "1:1");
-    await page.fill("#ex-planted", "2027-03-20");
+    await page.selectOption("#ex-planted-p", "l"); await page.selectOption("#ex-planted-m", "2027-03");
     await page.fill("#ex-count", "16");
     await page.click('[data-act="ex-save"]'); await page.waitForTimeout(400);
     p = await P();
