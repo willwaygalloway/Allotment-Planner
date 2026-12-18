@@ -667,3 +667,10 @@ details.hard .tiles{margin-top:8px}
 .bed.future{border-style:dashed;border-color:#6A4C93}
 .planned-chip{--c:#6A4C93}
 .view-seg button{min-height:46px;font-size:16px}
+/* map options, folded into one menu */
+.map-tools{align-items:center}
+.map-menu-btn span{margin-left:2px}
+.map-now{flex:1 1 160px}
+.map-menu{display:grid;gap:12px;padding:12px;margin-bottom:10px;border:1px solid var(--rule);border-radius:12px;background:var(--sheet-2)}
+.mm-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.mm-l{font-weight:700;font-size:14.5px;flex-basis:100%;color:var(--ink-2)}

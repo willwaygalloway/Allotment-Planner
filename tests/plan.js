@@ -59,7 +59,7 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     ok(await page.isVisible('[data-act="map-layer"][data-l="plan"]'), label + ": with Your plot now / Your plan");
     await shot("3map-now");
     await page.click('[data-act="map-layer"][data-l="plan"]'); await page.waitForTimeout(300);
-    await page.click(".map-add summary >> nth=0"); await page.click('[data-act="map-newbed"]'); await page.waitForTimeout(300);
+    await page.click('[data-act="map-menu"]'); await page.click('[data-act="map-newbed"]'); await page.waitForTimeout(300);
     let p = await P(); const nb = p.beds[p.beds.length - 1];
     ok(nb.future === true && !p.plants.some(x => x.bed === nb.id), label + ": a planned bed is added, and nothing is planted in it");
     await page.selectOption('[data-buildby="' + nb.id + '"]', "2027-06"); await page.waitForTimeout(400);

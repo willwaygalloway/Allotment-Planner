@@ -133,12 +133,12 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2, {steps:5}); await page.mouse.up(); await page.waitForTimeout(300);
       const after = (await P()).beds[1]; ok(after.x !== before[0], "dragging with a mouse still moves a bed");
     }
-    await page.click('[data-act="map-move"]'); await page.waitForTimeout(200);
+    await page.click('[data-act="map-menu"]'); await page.click('[data-act="map-move"]'); await page.waitForTimeout(200);
     if(!(await page.isVisible(".map-panel"))) await page.locator('#plotmap [data-mi="b:' + bed.id + '"]').click();
     const x0 = (await P()).beds[1].x;
     await page.click('[data-act="map-nudge"][data-d="r"]'); await page.waitForTimeout(200);
     ok(Math.abs((await P()).beds[1].x - x0 - 0.1) < 0.01, "arrow moves the bed 10 cm");
-    await page.click('[data-act="map-zoom"][data-d="1"]'); await page.waitForTimeout(200);
+    await page.click('[data-act="map-menu"]'); await page.click('[data-act="map-zoom"][data-d="1"]'); await page.waitForTimeout(200);
     await shot("8map");
     console.log(label, "errors", JSON.stringify(errs));
     await ctx.close();
