@@ -1208,7 +1208,8 @@ function goalsSheet(step, edit){
   W.editGoals = !!edit;
   if(step === 1) return sheet(edit ? "What you want from your plot" : "Welcome", (edit ? "" : '<p style="margin-bottom:6px">Plan your allotment or veg beds: what to grow, how much, where it goes, and when to sow, plant and pick.</p>') +
     '<p class="label" style="margin:10px 0 4px">What do you most want from your plot?</p><p class="small muted" style="margin-bottom:10px">Pick as many as you like. The planner suggests crops to suit, and you can change this later.</p>' +
-    '<div class="aim-grid">' + AIMS.map(a => '<button class="aim" data-act="g-aim" data-a="' + a[0] + '" aria-pressed="' + g.aims.includes(a[0]) + '"><b>' + esc(a[1]) + "</b><span>" + esc(a[2]) + "</span></button>").join("") + "</div>",
+    '<div class="aim-grid">' + AIMS.map(a => '<button class="aim" data-act="g-aim" data-a="' + a[0] + '" aria-pressed="' + g.aims.includes(a[0]) + '"><b>' + esc(a[1]) + "</b><span>" + esc(a[2]) + "</span></button>").join("") + "</div>" +
+    (edit ? "" : '<p class="small" style="margin-top:14px">Just looking? <button class="linkish" data-act="example">See an example plan</button> or <button class="linkish" data-act="start-guide">read the guide</button>.</p>'),
     (edit ? '<button class="btn" data-act="close">Cancel</button>' : '<button class="btn ghost" data-act="g-skip">Skip these questions</button>') + '<span style="flex:1"></span><button class="btn primary" data-act="g-step" data-s="2">Next</button>');
   return sheet("A bit about you",
     '<p class="label" style="margin-bottom:8px">Have you grown veg before?</p><div class="chips" style="margin-bottom:16px">' + EXP.map(x => '<button class="chip stage-chip" data-act="g-exp" data-v="' + x[0] + '" aria-pressed="' + (g.exp === x[0]) + '"><span><b>' + x[1] + '</b><small style="display:block;font-weight:400">' + x[2] + "</small></span></button>").join("") + "</div>" +
