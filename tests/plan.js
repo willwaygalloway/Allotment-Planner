@@ -1,6 +1,6 @@
 /* Month-and-early/mid/late dates, running late (knock-on effects and fixes), and the now / plan maps.
    Run with the site served on :8766 (python3 -m http.server 8766). */
-const {chromium, devices} = require("playwright"); const OUT = __dirname + "/shots"; require("fs").mkdirSync(OUT, {recursive:true});
+const {chromium, devices} = require("playwright"); const {onboard} = require("./helpers"); const OUT = __dirname + "/shots"; require("fs").mkdirSync(OUT, {recursive:true});
 const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCode = 1; } else console.log("ok  ", msg); };
 (async () => {
   const b = await chromium.launch(); const errs = [];
@@ -11,9 +11,8 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     const shot = async n => { await page.waitForTimeout(250); await page.screenshot({path:OUT + "/p-" + label + "-" + n + ".png"}); };
     const P = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__plan.P)));
     await page.goto("http://localhost:8766/"); await page.waitForTimeout(300);
-    await page.click('[data-act="g-skip"]'); await page.click('[data-act="quick"]'); await page.click("text=Midlands & East of England"); await page.click('[data-act="qs-done"]');
-    for(const id of ["lettuce", "kale", "beetroot"]) await page.click('#sheet .tile[data-crop="' + id + '"]');
-    await page.click('[data-act="wants-done"]'); await page.waitForTimeout(300);
+    await onboard(page, {crops:["lettuce", "kale", "beetroot"]});
+    await page.click('.nav [data-view="crops"]'); await page.waitForTimeout(300);
 
     // ---- dates: month and early / mid / late
     await page.click('#cc-lettuce .cc-sow summary'); await page.click('#cc-lettuce .pcard >> nth=0'); await page.waitForTimeout(200);

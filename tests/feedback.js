@@ -38,8 +38,9 @@ const OWNER = "test-owner-key-0123456789";
   await o.goto("http://localhost:8766/#owner=" + OWNER); await o.waitForTimeout(800);
   if(await o.isVisible("#sheet")) await o.click('#sheet .sheet-h [data-act="close"]');
   ok(!/owner=/.test(await o.evaluate(() => location.href)), "the owner key is wiped from the address bar");
-  await o.click("#gear"); await o.waitForTimeout(400);
-  ok(await o.isVisible(".inbox-card >> text=2 new"), "Settings shows 2 new messages (not the robot's)");
+  if(await o.isVisible('.ob-hello')){ await o.click('[data-act="example"]'); await o.waitForTimeout(400); }
+  await o.click('.nav [data-view="plan"]'); await o.waitForTimeout(400);
+  ok(await o.isVisible(".inbox-card >> text=2 new"), "My plan shows 2 new messages (not the robot's)");
   await o.click('[data-act="inbox"]'); await o.waitForTimeout(500);
   const items = await o.$$eval(".inbox li .ib-text", l => l.map(x => x.textContent));
   ok(items.length === 2 && items.includes("Please add a watering log"), "both messages are in the inbox");

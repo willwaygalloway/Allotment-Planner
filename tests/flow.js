@@ -1,4 +1,4 @@
-const {chromium, devices} = require("playwright"); const OUT = __dirname + "/shots"; require("fs").mkdirSync(OUT, {recursive:true});
+const {chromium, devices} = require("playwright"); const {onboard, amounts} = require("./helpers"); const OUT = __dirname + "/shots"; require("fs").mkdirSync(OUT, {recursive:true});
 (async () => {
   const b = await chromium.launch();
   for(const [label, opts] of [["desk", {viewport:{width:1200, height:900}}], ["phone", devices["iPhone 13"]]]){
@@ -7,16 +7,18 @@ const {chromium, devices} = require("playwright"); const OUT = __dirname + "/sho
     await page.clock.install({time:new Date("2026-12-10T10:00:00")});
     await page.goto("http://localhost:8766/"); await page.waitForTimeout(400);
     const shot = async (n, full) => { await page.waitForTimeout(150); await page.screenshot({path:OUT + "/c-" + label + "-" + n + ".png", fullPage:!!full}); };
-    await page.click('[data-act="g-skip"]'); await page.click('[data-act="setup"][data-step="1"]'); await page.click("text=Midlands & East of England");
-    await shot("1stage"); await page.click('[data-act="stage"][data-n="1"]');
+    await shot("1hello");
+    await onboard(page, {beds:4, prep:0, crops:["potato-early","onions-sets","courgettes","bean-bush","lettuce","beetroot","garlic","kale","leeks"]});
+    /* the detail, after the first visit: a second section, the first section ready, one bed in part shade */
+    await page.click('.nav [data-view="plan"]'); await page.waitForTimeout(300); await page.click('.plan-sum [data-act="beds-edit"]');
     await page.click('[data-act="sec-add"]');
     await page.click('[data-act="sec-prep"][data-i="5"] >> nth=0');
     await page.selectOption('.bed-row >> nth=3 >> select[data-bf="sun"]', "part");
-    await shot("2beds");
-    await page.click('#sheet [data-step="4"]'); await page.click('[data-act="finish"]'); await shot("3pick");
-    for(const id of ["potato-early","onions-sets","courgettes","bean-bush","lettuce","beetroot","garlic","kale","leeks"]) await page.click('#sheet .tile[data-crop="' + id + '"]');
-    await page.click('[data-act="wants-done"]'); await shot("4crops", true);
-    await page.click('#cc-beetroot [data-act="amt"][data-k="use"][data-v="2"]'); await page.click('#cc-lettuce [data-act="amt"][data-k="pw"][data-v="3"]');
+    await shot("2beds"); await page.click('[data-act="beds-done"]'); await page.waitForTimeout(300);
+    await page.click('.nav [data-view="crops"]'); await page.waitForTimeout(300); await page.click('[data-act="fill"]'); await page.waitForTimeout(300);
+    await shot("4crops", true);
+    await amounts(page, "beetroot"); await page.click('#cc-beetroot [data-act="amt"][data-k="use"][data-v="2"]');
+    await amounts(page, "lettuce"); await page.click('#cc-lettuce [data-act="amt"][data-k="pw"][data-v="3"]');
     await shot("5crops-edit", true);
     // move a courgette sowing to the shady bed
     await page.click('#cc-courgettes .cc-sow summary'); await page.click('#cc-courgettes .pcard >> nth=0');
@@ -24,7 +26,7 @@ const {chromium, devices} = require("playwright"); const OUT = __dirname + "/sho
     const shady = await page.$$eval('#c-where option', os => (os.find(o => /too shady/.test(o.textContent)) || {}).value);
     if(shady){ await page.selectOption('#c-where', shady); } await shot("6move");
     await page.click('[data-act="save-crop"]');
-    await page.click('[data-view="todo"]'); await page.click('[data-act="routine-edit"]'); await shot("7routine");
+    await page.click('.nav [data-view="todo"]'); await page.click('[data-act="routine-edit"]'); await shot("7routine");
     await page.fill('#r-text', 'Feed the fruit trees'); await page.selectOption('#r-when', 'spring'); await page.click('[data-act="radd"]');
     await page.check('[data-routine="tools"]'); await page.selectOption('[data-revery="compost"]', '2');
     await page.click('#sheet .foot [data-act="close"]'); await shot("8todo", true);

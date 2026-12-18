@@ -1,6 +1,6 @@
 /* Quick start, next steps, the guide, cut flowers, and crops added from a seed packet.
    Run with the site served on :8766 (python3 -m http.server 8766). */
-const {chromium, devices} = require("playwright"); const OUT = __dirname + "/shots"; require("fs").mkdirSync(OUT, {recursive:true});
+const {chromium, devices} = require("playwright"); const {onboard, amounts} = require("./helpers"); const OUT = __dirname + "/shots"; require("fs").mkdirSync(OUT, {recursive:true});
 const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCode = 1; } else console.log("ok  ", msg); };
 (async () => {
   const b = await chromium.launch();
@@ -19,26 +19,24 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     ok((await page.$$(".guide-sec")).length >= 10, "the full guide has its sections");
     await shot("2guide-full");
     await page.click('[data-act="start"]'); await page.waitForTimeout(300);
-    await page.click('[data-act="g-skip"]'); await page.waitForTimeout(200);
     await shot("3welcome");
-
-    // quick start: region, then roughly how many beds
-    await page.click('[data-act="quick"]'); await page.click("text=Midlands & East of England");
-    for(let i = 0; i < 2; i++) await page.click('[data-act="qs-n"][data-d="1"]');
-    await page.click('[data-act="qs-size"][data-i="1"]');
-    await shot("4quick");
-    await page.click('[data-act="qs-done"]'); await page.waitForTimeout(300);
-    let p = await P();
-    ok(p.beds.length === 8 && p.beds.every(x => x.len === 2.4) && p.sections.length === 2, "quick start made 8 beds of 8 × 4 ft in two sections");
-
-    // cut flowers in the chooser, plus a crop from its seed packet
+    // the first visit: eight 8 x 4 ft beds in the Midlands, then the full list of crops
+    await onboard(page, {beds:8, size:1, stopAtCrops:true});
+    await page.click('[data-act="ob-allcrops"]'); await page.waitForTimeout(200);
     ok(await page.isVisible("#sheet >> text=Cut flowers"), "cut flowers are a group in the crop chooser");
+    const on = await page.$$eval('#sheet .tile[aria-pressed="true"]', t => t.map(x => x.dataset.crop));
+    for(const id of on) await page.click('#sheet .tile[data-crop="' + id + '"]');
     for(const id of ["lettuce", "beetroot", "fl-sweetpea", "fl-cosmos"]) await page.click('#sheet .tile[data-crop="' + id + '"]');
     await page.click('[data-act="wants-done"]'); await page.waitForTimeout(300);
+    await shot("4quick");
+    await page.click('[data-act="ob-make"]'); await page.waitForTimeout(400);
+    let p = await P();
+    ok(p.beds.length === 8 && p.beds.every(x => x.len === 2.4) && p.sections.length === 2, "the first visit made 8 beds of 8 × 4 ft in two sections");
+    await page.click('[data-act="ob-finish"]'); await page.waitForTimeout(300); await page.click('.nav [data-view="crops"]'); await page.waitForTimeout(300);
     p = await P();
     ok(p.wants.find(w => w.crop === "fl-sweetpea").amt.n === 10, "sweet peas planned as 10 plants");
     ok(p.plants.some(q => q.crop === "fl-cosmos" && q.bed), "cosmos placed in a bed");
-    await page.click('#cc-fl-sweetpea [data-act="amt"][data-k="n"][data-v="20"]'); await page.waitForTimeout(200);
+    await amounts(page, "fl-sweetpea"); await page.click('#cc-fl-sweetpea [data-act="amt"][data-k="n"][data-v="20"]'); await page.waitForTimeout(200);
     ok((await P()).wants.find(w => w.crop === "fl-sweetpea").amt.n === 20, "changed to 20 sweet pea plants");
     await page.locator("#cc-fl-sweetpea").screenshot({path:OUT + "/s-" + label + "-5flower.png"});
 

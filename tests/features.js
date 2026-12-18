@@ -1,7 +1,7 @@
 /* New features: phone-friendly map, "Planted" beds with what's growing, standard portions,
    seed order paste, seeds to sow, sow-little-and-often notes, and gaps to fill.
    Run with the site served on :8766 (python3 -m http.server 8766). */
-const {chromium, devices} = require("playwright"); const OUT = __dirname + "/shots"; require("fs").mkdirSync(OUT, {recursive:true});
+const {chromium, devices} = require("playwright"); const {onboard, amounts, setting} = require("./helpers"); const OUT = __dirname + "/shots"; require("fs").mkdirSync(OUT, {recursive:true});
 const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCode = 1; } else console.log("ok  ", msg); };
 (async () => {
   const b = await chromium.launch();
@@ -13,25 +13,23 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     const shot = async (n, full) => { await page.waitForTimeout(250); await page.screenshot({path:OUT + "/f-" + label + "-" + n + ".png", fullPage:!!full}); };
     const P = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__plan.P)));
 
-    // set-up: Midlands, year 2, one section of four beds, ready; early sowing under cover
-    await page.click('[data-act="g-skip"]'); await page.click('[data-act="setup"][data-step="1"]'); await page.click("text=Midlands & East of England");
-    await page.click('[data-act="stage"][data-n="2"]');
-    await page.click('[data-act="sec-prep"][data-i="5"]');
-    // bed 1A is already planted
+    // first visit: Midlands, four 6 x 4 ft beds, ready; then early sowing under cover, and bed 1A already planted
+    await onboard(page, {beds:4, prep:5, crops:["potato-early","lettuce","beetroot","kale","leeks","bean-bush"]});
+    await setting(page, "indoors"); await page.click('details[data-keep="set-indoors"] [data-act="indoors"][data-v="1"]'); await page.waitForTimeout(300);
+    ok((await P()).indoors === true, "early sowing under cover saved from My plan");
+    await page.click('.plan-sum [data-act="beds-edit"]');
     await page.selectOption('.bed-row >> nth=0 >> select[data-bf="prep"]', "6");
-    await page.click('#sheet [data-step="4"]');
-    await page.click('#indoors-q [data-act="indoors"][data-v="1"]');
-    ok((await P()).indoors === true, "early sowing under cover saved in set-up");
-    await page.click('[data-act="finish"]');
-    for(const id of ["potato-early","lettuce","beetroot","kale","leeks","bean-bush"]) await page.click('#sheet .tile[data-crop="' + id + '"]');
-    await page.click('[data-act="wants-done"]'); await page.waitForTimeout(300);
+    await page.click('[data-act="beds-done"]'); await page.waitForTimeout(300);
+    await page.click('.nav [data-view="crops"]'); await page.waitForTimeout(300); await page.click('[data-act="fill"]'); await page.waitForTimeout(300);
     let p = await P();
     ok(p.wants.find(w => w.crop === "lettuce").amt.por === 160, "standard portion for two: lettuce 160 g");
     ok(p.wants.find(w => w.crop === "potato-early").amt.por === 400, "standard portion for two: potatoes 400 g");
     const b1a = p.beds[0].id;
     ok(!p.plants.some(q => q.bed === b1a), "planner leaves the planted bed alone until told what's in it");
     ok(await page.isVisible(".succ"), "sow-little-and-often note on a crop card");
-    ok(await page.isVisible(".seed-line"), "seeds to sow shown on crop cards");
+    ok(!(await page.isVisible("#cc-lettuce .seed-line")), "seed details tucked away under Change amounts");
+    await amounts(page, "lettuce");
+    ok(await page.isVisible("#cc-lettuce .seed-line"), "seeds to sow shown under Change amounts");
     await shot("1crops");
 
     // To do asks what's growing in 1A
@@ -85,13 +83,13 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     // cut-and-come-again lettuce: many more plants in the same space, and seeds to match
     await page.click('.nav [data-view="crops"]'); await page.waitForTimeout(500);
     const whole = await page.evaluate(() => window.__plan.amountPlan2("lettuce"));
-    await page.click('#cc-lettuce [data-act="amt"][data-k="cut"][data-v="1"]'); await page.waitForTimeout(300);
+    await amounts(page, "lettuce"); await page.click('#cc-lettuce [data-act="amt"][data-k="cut"][data-v="1"]'); await page.waitForTimeout(300);
     const cut = await page.evaluate(() => window.__plan.amountPlan2("lettuce"));
     ok(cut.plants > whole.plants * 5, "cut-and-come-again lettuce plans about 100 plants a m² (" + whole.plants + " → " + cut.plants + " per sowing)");
     await page.locator("#cc-lettuce").screenshot({path:OUT + "/f-" + label + "-9cut.png"});
 
     // harvest log, and planning with your own yield once a sowing has finished
-    await page.click('#cc-lettuce [data-act="log"]');
+    await amounts(page, "lettuce"); await page.click('#cc-lettuce [data-act="log"]');
     await page.fill("#lg-amt", "1.5"); await page.click('[data-act="lg-unit"][data-u="kg"]');
     await shot("10log");
     await page.click('#sheet [data-act="lg-save"]:not([data-more])'); await page.waitForTimeout(300);
@@ -100,7 +98,7 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     ok(y && y.kgm2 > 0, "your own yield worked out from logged harvests (" + (y && y.kgm2) + " kg a m²)");
 
     // weekly reminder calendar
-    await page.click("#gear"); await page.waitForTimeout(400);
+    await page.click('.nav [data-view="plan"]'); await page.waitForTimeout(400); await page.click('.plan-sum [data-act="remind"]'); await page.waitForTimeout(300);
     await page.click('[data-act="rm-day"][data-d="6"]'); await page.selectOption("#rm-hour", "18");
     if(label === "desk"){
       const [dl] = await Promise.all([page.waitForEvent("download"), page.click('[data-act="rm-ics"]')]);
@@ -109,7 +107,8 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
       const firstDay = /DTSTART:(\d{8})/.exec(txt)[1]; ok(new Date(firstDay.slice(0, 4) + "-" + firstDay.slice(4, 6) + "-" + firstDay.slice(6)).getDay() === 0, "reminders fall on the chosen day (Sunday)");
     }
     ok((await P()).remind.day === 6 && (await P()).remind.hour === 18, "reminder day and time saved");
-    await page.locator(".card", {hasText:"Weekly reminder"}).screenshot({path:OUT + "/f-" + label + "-11remind.png"});
+    await page.locator("#sheet .sheet").screenshot({path:OUT + "/f-" + label + "-11remind.png"});
+    await page.click('#sheet .sheet-h [data-act="close"]'); await page.waitForTimeout(300);
 
     // green manures: offered for gaps, and sown as a planting with its own jobs
     const gm = await page.evaluate(() => { const gs = window.__plan.seasonGaps(); for(const g of gs){ const x = window.__plan.gmIdea(g); if(x) return x.c.name; } return null; });
