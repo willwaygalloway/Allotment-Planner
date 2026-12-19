@@ -50,7 +50,7 @@ const upstream = http.createServer((req, res) => {
   ok(r.status === 404 && /Go to the Allotment Planner/.test(await r.text()), "a friendly page for missing pages");
   r = await W("https://allotmentplan.com/");
   const csp = r.headers.get("content-security-policy") || "";
-  ok(r.status === 200 && /Allotment Planner/.test(await r.text()), "the planner itself comes through");
+  ok(r.status === 200 && /Allotment Plan/.test(await r.text()), "the planner itself comes through");
   ok(/default-src 'self'/.test(csp) && /script-src 'self';/.test(csp) && /frame-ancestors 'none'/.test(csp) && csp.includes("connect-src 'self' http://localhost:8787"), "a strict content security policy");
   ok(/max-age=31536000/.test(r.headers.get("strict-transport-security") || "") && r.headers.get("x-content-type-options") === "nosniff" && r.headers.get("x-frame-options") === "DENY", "HTTPS-only, no sniffing, no framing");
   ok(!r.headers.get("x-github-request-id") && !r.headers.get("access-control-allow-origin"), "GitHub's own headers are dropped");

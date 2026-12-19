@@ -16,7 +16,9 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     await page.goto("http://localhost:8766/"); await page.waitForTimeout(400);
 
     // landing page: a short statement, a picture, two buttons; no tabs yet, no pop-up
-    ok(await page.isVisible(".ob-hello .ob-art") && await page.isVisible('[data-act="ob-next"]') && await page.isVisible('.ob-hello [data-act="example"]'), tag + "the landing page has a picture, Get started and See an example");
+    ok(await page.isVisible(".ob-hello .hero-art") && await page.isVisible('[data-act="ob-next"]') && await page.isVisible('.ob-hello [data-act="example"]'), tag + "the landing page has a picture, Get started and See an example");
+    ok(await page.textContent(".hero-art .ha-pencil") === "Allotment Plan" && await page.textContent("#plan-name") === "Allotment Plan", tag + "branded Allotment Plan, on the plant label and in the top bar");
+    ok(await page.$eval(".hero-art .ha-pencil", t => { const a = t.getBoundingClientRect(), l = t.closest("g").querySelector(".ha-label").getBoundingClientRect(); return a.top >= l.top - 1 && a.bottom <= l.bottom + 1 && a.left >= l.left - 1 && a.right <= l.right + 1; }), tag + "the writing sits inside the label");
     ok(!(await page.isVisible(".nav")) && !(await page.$("#sheet")), tag + "no tabs and no pop-up during the first visit");
     await shot("1hello");
 
