@@ -5,7 +5,8 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
 const OWNER = "test-owner-key-0123456789";
 (async () => {
   const b = await chromium.launch(); const errs = [];
-  const mk = async (opts) => { const ctx = await b.newContext(opts); await ctx.route("**/data/sync-config.js", r => r.fulfill({contentType:"text/javascript", body:'window.SYNC_URL = "http://localhost:8787";'})); const p = await ctx.newPage(); p.on("pageerror", e => errs.push(e.message)); p.on("console", m => { if(m.type() === "error" && !/403|429/.test(m.text())) errs.push(m.text()); }); return p; };
+  const KOFI = "https://ko-fi.com/exampleplanner";
+  const mk = async (opts, kofi) => { const ctx = await b.newContext(opts); await ctx.route("**/data/sync-config.js", r => r.fulfill({contentType:"text/javascript", body:'window.SYNC_URL = "http://localhost:8787"; window.KOFI_URL = ' + JSON.stringify(kofi === undefined ? KOFI : kofi) + ';'})); const p = await ctx.newPage(); p.on("pageerror", e => errs.push(e.message)); p.on("console", m => { if(m.type() === "error" && !/403|429/.test(m.text())) errs.push(m.text()); }); return p; };
 
   // a tester on a phone, straight from the shared guide link
   const t = await mk(devices["iPhone 13"]);
@@ -16,12 +17,19 @@ const OWNER = "test-owner-key-0123456789";
   await t.screenshot({path:OUT + "/fb-phone-form.png"});
   await t.click('[data-act="fb-send"]'); await t.waitForTimeout(400);
   ok(await t.isVisible("text=Your report has been sent"), "a problem report is sent");
+  ok(!(await t.isVisible("#sheet .kofi-a")), "no Ko-fi nudge after reporting a problem");
   await t.screenshot({path:OUT + "/fb-phone-thanks.png"});
   await t.click('#sheet [data-act="feedback"]'); await t.click('[data-act="fb-kind"][data-k="idea"]');
   await t.fill("#fb-text", "Please add a watering log"); await t.click('[data-act="fb-send"]'); await t.waitForTimeout(400);
   ok(await t.isVisible("text=Your idea has been sent"), "an idea is sent");
+  ok(await t.isVisible("#sheet .kofi-a"), "after an idea, a gentle Ko-fi line");
   await t.click('#sheet .foot [data-act="close"]');
   ok(await t.isVisible(".fb-foot"), "every page has a feedback link at the bottom");
+  const foot = await t.$eval(".fb-foot .kofi-a", a => [a.href, a.target, a.rel]);
+  ok(foot[0] === KOFI + "" && foot[1] === "_blank" && /noopener/.test(foot[2]), "the foot of the page links to Ko-fi in a new tab");
+  await t.evaluate(() => document.querySelector(".fb-foot").scrollIntoView()); await t.screenshot({path:OUT + "/fb-phone-kofi-foot.png"});
+  await t.goto("about:blank"); await t.goto("http://localhost:8766/#guide"); await t.waitForTimeout(400);
+  ok(await t.isVisible(".card .kofi-line .kofi-a"), "the guide's feedback card mentions Ko-fi");
   // an empty message isn't sent; a robot filling the hidden field is quietly ignored
   await t.click('.fb-foot [data-act="feedback"]'); await t.click('[data-act="fb-send"]');
   ok(/Write a few words/.test(await t.textContent("#fb-msg")), "an empty message asks for words first");
@@ -51,6 +59,15 @@ const OWNER = "test-owner-key-0123456789";
   ok(await o.$$eval(".inbox li.done", l => l.length) === 1, "a message can be marked as dealt with");
   await o.click('[data-act="ib-del"] >> nth=1'); await o.click('[data-act="ib-del"] >> nth=1'); await o.waitForTimeout(400);
   ok(await o.$$eval(".inbox li", l => l.length) === 1, "a message can be deleted");
+  await o.click('#sheet .sheet-h [data-act="close"]').catch(() => {}); await o.waitForTimeout(300);
+  await o.evaluate(() => { const d = document.querySelector('details.set[data-keep="set-kofi"], details[data-keep="set-kofi"]'); if(d){ d.open = true; d.scrollIntoView(); } }); await o.waitForTimeout(200);
+  ok(await o.isVisible('a.btn.kofi-a'), "Settings has a Help keep it free row with a Ko-fi button");
+  await o.screenshot({path:OUT + "/fb-desk-kofi-settings.png"});
+  // anything that isn't a ko-fi.com address is ignored, and with none set nothing shows
+  for(const bad of ["javascript:alert(1)", "https://evil.example/ko-fi.com/x", ""]){
+    const z = await mk(devices["iPhone 13"], bad); await z.goto("http://localhost:8766/#guide"); await z.waitForTimeout(300);
+    ok(!(await z.evaluate(() => !!document.querySelector(".kofi-a"))), "no Ko-fi link for " + JSON.stringify(bad));
+  }
   // a wrong owner link doesn't unlock anything
   const x = await mk({viewport:{width:1200, height:900}});
   await x.goto("http://localhost:8766/#owner=not-the-right-key-at-all-123"); await x.waitForTimeout(800);

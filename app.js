@@ -2,6 +2,7 @@
    and, if you like, in a plan file you keep (Save plan file / Open plan file). */
 (function(){
 "use strict";
+if(window.__moving) return; /* move.js is taking this browser to the planner's new address */
 const KEY = "allotment-simple:plan", APP = "allotment-simple";
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -1111,6 +1112,7 @@ function viewPlan(){
     set("routine", "Regular reminders", "Watering, weeding, turning the compost…", allRoutine().filter(isOn).length ? allRoutine().filter(isOn).length + " on" : "None yet", '<p class="small" style="margin-bottom:10px">Jobs you do every week or month, like watering, weeding and turning the compost. Switch on the ones you want, and they appear on This week when they’re due.</p><button class="btn small" data-act="routine-edit">Choose reminders</button>') +
     set("ics", "Put every job in your phone’s calendar", "One calendar event for each sowing, planting and harvest", "", '<p class="small" style="margin-bottom:10px">Add every sowing, planting and picking job to your phone’s calendar as separate events.</p><button class="btn small" data-act="ics">Add jobs to my calendar</button>') +
     (FB_URL ? set("fb", "Send feedback or an idea", "To the person who runs this planner", "", '<p class="small" style="margin-bottom:10px">Found a problem, or wish the planner did something? Send a message to the person who runs it.</p><div class="row"><button class="btn small" data-act="feedback" data-k="bug">Report a problem</button><button class="btn small" data-act="feedback" data-k="idea">Suggest a feature</button></div>') : "") +
+    (KOFI ? set("kofi", "Help keep it free", "Chip in towards the hosting on Ko-fi", "", '<p class="small" style="margin-bottom:10px">The planner is free, with no adverts and nothing to sign up to. If it’s useful to you, a small donation helps pay for the web address and hosting. Ko-fi opens in a new tab.</p>' + kofiA("btn small", "Open Ko-fi")) : "") +
     set("again", "Start again, or see the example", "", "", '<div class="row"><button class="btn" data-act="example">Load Huw’s one-bed example</button><button class="btn danger" data-act="reset">Clear everything</button></div>') +
     set("sources", "Where the advice comes from", "", "", '<div class="card"><h3>Where the advice comes from</h3><p class="small" style="margin-top:6px">Sowing and harvest months: Huw Richards’ <i>Master Vegetable Sowing List</i> and the one-bed example from <i>Productive Planting Plan 2.0</i>, and the <a href="https://realseeds.co.uk/Printablesowing.html" target="_blank" rel="noopener">Real Seeds sowing calendar</a>. Succession sowing: <a href="https://www.charlesdowding.co.uk/lessons/succession-and-rotation" target="_blank" rel="noopener">Charles Dowding</a> and the <a href="https://www.rhs.org.uk/advice/profile?PID=730" target="_blank" rel="noopener">RHS</a>. Easy crops: <a href="https://www.which.co.uk/reviews/grow-your-own/article/growing-vegetables/the-five-easiest-vegetables-to-grow" target="_blank" rel="noopener">Which? Gardening</a>. Varieties: the <a href="https://realseeds.co.uk/" target="_blank" rel="noopener">Real Seeds catalogue</a>' + (window.REALSEEDS ? ", last checked " + esc(fmtLong(window.REALSEEDS.updated)) : "") + '. Amounts follow a “how much food do we eat” sheet: portion × meals a week × weeks, plus 20%, divided by a typical yield.</p><p class="small" style="margin-top:8px">Want more (nursery trays, versions)? Try the <a href="full/">advanced planner</a>. It keeps its own, separate plan.</p></div>');
 }
@@ -1453,7 +1455,7 @@ function viewHelp(){
     (helpTab === "quick" ? '<div class="card"><ol class="guide-steps">' + G.quick.map(x => "<li><b>" + x[0] + "</b><p>" + x[1] + "</p></li>").join("") + "</ol></div>"
       : '<div class="guide-full">' + G.full.map((x, i) => '<details class="card guide-sec"' + (i === 0 ? " open" : "") + "><summary><h3>" + x[0] + "</h3></summary>" + x[1] + "</details>").join("") + "</div>") +
     (P.setupDone ? "" : '<div class="card"><p style="margin-bottom:10px">Ready to try it?</p><button class="btn primary" data-act="start">Start planning</button></div>') +
-    (FB_URL ? '<div class="card"><h3>Tell us what you think</h3><p class="small" style="margin:4px 0 10px">Something not working, or an idea for the planner? Every message is read.</p><div class="row"><button class="btn" data-act="feedback" data-k="bug">Report a problem</button><button class="btn" data-act="feedback" data-k="idea">Suggest a feature</button></div></div>' : "");
+    (FB_URL ? '<div class="card"><h3>Tell us what you think</h3><p class="small" style="margin:4px 0 10px">Something not working, or an idea for the planner? Every message is read.</p><div class="row"><button class="btn" data-act="feedback" data-k="bug">Report a problem</button><button class="btn" data-act="feedback" data-k="idea">Suggest a feature</button></div>' + kofiLine() + "</div>" : KOFI ? '<div class="card">' + kofiLine() + "</div>" : "");
 }
 function example(){
   const y = P.year; if(!P.sections.length) P.sections.push({id:uid("s"), name:"Section 1"});
@@ -1553,7 +1555,7 @@ function ics(){
 
 /* ---------- feedback from people trying the planner (sent to the sync service, see sync/worker.js) ---------- */
 const FB_URL = String(window.FEEDBACK_URL || window.SYNC_URL || "").replace(/\/+$/, "");
-const VERSION = "2026-12-17";
+const VERSION = "2026-12-19";
 const OKEY = KEY + ":owner";
 let ownerKey = (() => { try{ return localStorage.getItem(OKEY) || ""; }catch(e){ return ""; } })();
 let INBOX = null;
@@ -1581,13 +1583,18 @@ async function sendFeedback(btn){
     const r = await fetch(FB_URL + "/feedback", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({kind:ED.kind, text, contact:$("#fb-contact").value.trim(), context:$("#fb-ctx").checked ? fbContext() : {}, website:$("#fb-website").value})});
     if(r.status === 429) throw new Error("slow");
     if(!r.ok) throw new Error("bad");
-    sheet("Thank you", '<p style="margin-bottom:8px">Your ' + (ED.kind === "bug" ? "report" : ED.kind === "idea" ? "idea" : "message") + " has been sent.</p><p class=\"small muted\">If you left your name or email, you may get a reply.</p>", '<button class="btn" data-act="feedback">Send another</button><span style="flex:1"></span><button class="btn primary" data-act="close">Done</button>');
+    sheet("Thank you", '<p style="margin-bottom:8px">Your ' + (ED.kind === "bug" ? "report" : ED.kind === "idea" ? "idea" : "message") + " has been sent.</p><p class=\"small muted\">If you left your name or email, you may get a reply.</p>" + (ED.kind === "bug" ? "" : kofiLine()), '<button class="btn" data-act="feedback">Send another</button><span style="flex:1"></span><button class="btn primary" data-act="close">Done</button>');
   }catch(e){
     btn.disabled = false; btn.textContent = "Send";
     msg.textContent = e.message === "slow" ? "That’s a lot of messages in an hour. Please try again a little later." : "It couldn’t be sent just now. Check you’re online and try again: your message is still here.";
   }
 }
-const fbFoot = () => FB_URL ? '<div class="fb-foot no-print"><span>Trying out the planner?</span><button class="linkish" data-act="feedback">Send feedback or an idea</button></div>' : "";
+/* Ko-fi: a plain link (no Ko-fi scripts or pictures), only for a ko-fi.com address */
+const KOFI = (u => /^https:\/\/(www\.)?ko-fi\.com\/[A-Za-z0-9_\-\/]+$/.test(u) ? u : "")(String(window.KOFI_URL || "").trim());
+const CUP = '<svg class="kofi-cup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h12v4.5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 4.5v1.5M12 4.5v1.5"/><path d="M10 15.5l-1.9-1.8a1.2 1.2 0 0 1 1.9-1.5 1.2 1.2 0 0 1 1.9 1.5z" fill="currentColor" stroke="none"/></svg>';
+const kofiA = (cls, text) => KOFI ? '<a class="' + cls + ' kofi-a" href="' + esc(KOFI) + '" target="_blank" rel="noopener">' + CUP + '<span>' + text + "</span></a>" : "";
+const kofiLine = () => KOFI ? '<p class="small muted kofi-line">The planner is free, with no adverts. If it helps you, you can ' + kofiA("", "chip in towards the hosting on Ko-fi") + ".</p>" : "";
+const fbFoot = () => FB_URL || KOFI ? '<div class="fb-foot no-print">' + (FB_URL ? '<span>Trying out the planner?</span><button class="linkish" data-act="feedback">Send feedback or an idea</button>' : "") + (KOFI ? '<span class="kofi-foot">Free, with no adverts. ' + kofiA("", "Chip in towards the hosting") + "</span>" : "") + "</div>" : "";
 /* the owner's inbox: only on devices opened once with the private owner link (address#owner=KEY) */
 async function ownerFetch(path, opts){ const r = await fetch(FB_URL + "/feedback" + (path || ""), Object.assign({}, opts || {}, {headers:Object.assign({"X-Owner-Key":ownerKey, "Content-Type":"application/json"}, (opts || {}).headers || {})})); if(r.status === 403) throw new Error("key"); if(!r.ok) throw new Error("net"); return r.json(); }
 async function loadInbox(){ if(!ownerKey || !FB_URL) return; try{ const j = await ownerFetch(""); INBOX = {items:j.items, at:Date.now()}; }catch(e){ INBOX = {items:(INBOX && INBOX.items) || [], err:e.message}; } }
@@ -1914,6 +1921,7 @@ document.addEventListener("keydown", e => { if(e.key === "Escape" && $("#sheet")
   setLook(getLook());
   if(ownerKey){ loadInbox().then(() => { if(!$("#sheet") && (view === "todo" || view === "more")) render(); }); }
   pull(true);
+  try{ if(sessionStorage.getItem("allotment-simple:moved")){ sessionStorage.removeItem("allotment-simple:moved"); setTimeout(() => toast("The planner has a new address, and your plan came with it. Bookmark this page."), 600); } }catch(e){}
   window.__plan = {get P(){ return P; }, lateIssues:() => lateIssues().map(x => ({p:x.p.id, q:x.q.id, late:x.late})), myYield, weekList, seasonGaps, gmIdea, amountPlan2:(id) => amountPlan(CROP[id], wantOf(id).amt), datesOf, checks, fillers, amountPlan, CROP, trayUse, startOf, prepLeft, routineDue, harvestDue, issuesOf};
 })();
 })();

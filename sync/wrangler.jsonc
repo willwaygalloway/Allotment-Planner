@@ -10,5 +10,5 @@
   ],
   // sites allowed to use the service, separated by commas; the second is the trial copy
   // (feedback only: sync is switched off there). The owner key's hash is a secret: OWNER_KEY_HASH.
-  "vars": { "ALLOWED_ORIGIN": "https://willwaygalloway.github.io,https://allotment-planner-trial.willwaygalloway.workers.dev" }
+  "vars": { "ALLOWED_ORIGIN": "https://willwaygalloway.github.io,https://allotmentplan.com,https://allotment-planner-trial.willwaygalloway.workers.dev" }
 }

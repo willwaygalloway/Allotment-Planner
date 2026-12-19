@@ -779,3 +779,12 @@ body.onboarding{padding-bottom:24px}
 .set-t b{font-size:16.5px}
 .set-v{color:var(--ink-2);font-weight:700;white-space:nowrap}
 .set>summary b{flex:none}
+
+/* v16: Ko-fi link beside feedback (a plain link, no Ko-fi scripts) */
+.kofi-a{display:inline-flex;align-items:center;gap:6px}
+.kofi-a .kofi-cup{width:18px;height:18px;flex:none}
+.kofi-line .kofi-a{display:inline;font-weight:700}
+.kofi-line .kofi-a .kofi-cup{display:inline-block;vertical-align:-3px;margin-right:4px}
+.kofi-line{margin-top:10px}
+.fb-foot .kofi-foot{flex-basis:100%;text-align:center;font-size:14px}
+.fb-foot .kofi-foot .kofi-a{display:inline-flex;font-weight:700;vertical-align:-4px}

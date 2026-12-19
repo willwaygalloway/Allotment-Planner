@@ -1,0 +1,20 @@
+// The planner at its own web address: a Cloudflare Worker in front of the GitHub Pages copy.
+// Needs the domain added to Cloudflare (its nameservers pointed there). Deploy from this folder with
+//   npx wrangler@4 deploy
+// See "Own web address" in CLAUDE.md.
+{
+  "name": "allotment-planner",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "allotmentplan.com", "custom_domain": true },
+    { "pattern": "www.allotmentplan.com", "custom_domain": true }
+  ],
+  "vars": {
+    "HOST": "allotmentplan.com",
+    "UPSTREAM": "https://willwaygalloway.github.io/Allotment-Planner",
+    "CONNECT": "https://allotment-sync.willwaygalloway.workers.dev"
+  }
+}
