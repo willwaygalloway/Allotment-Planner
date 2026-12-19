@@ -87,6 +87,8 @@ const upstream = http.createServer((req, res) => {
     await p.click('.fb-foot [data-act="feedback"]'); await p.fill("#fb-text", "Testing through the new address"); await p.click('[data-act="fb-send"]'); await p.waitForTimeout(500);
     if(syncUp) ok(await p.isVisible("text=has been sent") || /a lot of messages in an hour/.test(await p.textContent("#fb-msg").catch(() => "")), name + ": feedback still reaches the service (sent, or the hourly limit from earlier runs)");
     await p.click('#sheet .foot [data-act="close"]').catch(() => {});
+    await p.click('.nav [data-view="plan"]'); await p.waitForTimeout(250); await p.click('.hero [data-view="print"]'); await p.waitForTimeout(500);
+    ok(await p.$$eval(".pr-page", l => l.length) === 15, name + ": the printed plan builds under the security policy");
     await p.click("#help"); await p.waitForTimeout(300);
     await p.screenshot({path:OUT + "/site-" + name + ".png"});
     await p.goto(NEW + "/full/"); await p.waitForTimeout(700);

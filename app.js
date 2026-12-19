@@ -1022,8 +1022,10 @@ function render(){
   const main = $("#main");
   document.body.classList.toggle("onboarding", view === "start");
   $$(".nav button").forEach(b => b.classList.toggle("tour-on", TOUR != null && TOURS[TOUR][0] === b.dataset.view));
-  main.innerHTML = view === "start" ? viewStart() : view === "garden" ? viewGarden() : view === "crops" ? viewCrops() : view === "cal" ? viewCalendar() : view === "trays" ? viewTrays() : view === "more" || view === "plan" ? viewPlan() : view === "help" ? viewHelp() : viewTodo();
-  main.insertAdjacentHTML("beforeend", fbFoot() + tourCard());
+  main.innerHTML = view === "start" ? viewStart() : view === "garden" ? viewGarden() : view === "crops" ? viewCrops() : view === "cal" ? viewCalendar() : view === "trays" ? viewTrays() : view === "more" || view === "plan" ? viewPlan() : view === "help" ? viewHelp() : view === "print" ? viewPrint() : viewTodo();
+  document.body.classList.toggle("printview", view === "print");
+  if(view === "print") prFit(); else { const st = $("#pr-page"); if(st) st.remove(); }
+  main.insertAdjacentHTML("beforeend", view === "print" ? "" : fbFoot() + tourCard());
   showSaved(); linkBanner();
 }
 function viewTodo(){
@@ -1067,6 +1069,132 @@ function viewGarden(){
     '<p class="small muted" style="margin-top:14px">Tap a free space to see what would fit there, or a crop to change it. Striped means it’s ready to pick. The bars under each bed show its whole season.</p>';
 }
 /* ---------- printable calendar ---------- */
+/* ---------- the printed plan: overview, year at a glance, a page per month with room to write, notes ----------
+   Built as A4 (or US Letter) pages in the page itself; "Print or save as PDF" uses the browser's own print,
+   which every phone and computer can turn into a PDF. No PDF library, nothing sent anywhere. */
+let PR = {start:"jan", paper:"a4"};
+const PR_SEASON = ["Deep winter. Plan the year, order seeds and keep off wet soil.", "The days are lengthening. First sowings under cover; get beds composted.", "Spring is starting. The soil warms slowly: sow hardy crops and watch for frost.", "The busiest sowing month. Nights can still be frosty, so harden off seedlings.", "Frosts are ending. Tender plants go out once the last one has passed.", "Long days and fast growth. Water, weed, and keep sowing salads.", "High summer. Pick often, water in dry spells, sow for autumn and winter.", "Harvest time. Keep picking, store the gluts, sow winter crops and green manures.", "The main crops come in. Lift and store, clear beds and cover what’s empty.", "Autumn. Plant garlic, mulch finished beds and collect leaves.", "Winter jobs. Mulch, check stored crops, tidy and mend.", "Rest and plan. Pick winter veg, clean tools, look back at the year."];
+const PR_AROUND = ["weed", "water", "slugs", "harden", "thin", "earthup", "feed", "tomato", "climbers", "nets", "compost", "mulch", "store", "green", "frost", "leaves", "seeds", "vent", "pests", "trays"];
+const prWhen = s => { const d = parse(s).getDate(); return d <= 10 ? "early" : d <= 20 ? "mid" : "late"; };
+function prMonths(){ const now = new Date(), s = PR.start === "now" ? new Date(now.getFullYear(), now.getMonth(), 1) : new Date(P.year, 0, 1); return Array.from({length:12}, (_, i) => new Date(s.getFullYear(), s.getMonth() + i, 1)); }
+const prMid = d => iso(new Date(d.getFullYear(), d.getMonth(), 15));
+const prRange = d => [iso(d), iso(new Date(d.getFullYear(), d.getMonth() + 1, 1))];
+/* what's in the ground on a date: the plot map, or a simple row of beds if they aren't on the map */
+function prPicture(date){
+  if(P.map && P.beds.some(onMap)){ const was = [mapMode, mapSel]; mapMode = "crops"; mapSel = null; try{ return mapSVG(date).replace(' id="plotmap"', ""); } finally { mapMode = was[0]; mapSel = was[1]; } }
+  /* beds not on the map: drawn to scale in a tidy grid, each part coloured by what's in it */
+  const bs = P.beds.filter(b => !b.future); if(!bs.length) return '<div class="pr-beds"></div>';
+  const cols = Math.max(1, Math.round(Math.sqrt(bs.length * 1.4))), L = Math.max.apply(null, bs.map(b => b.len)), Wd = Math.max.apply(null, bs.map(b => b.wid)), gx = L * 0.18, gy = Wd * 0.55, fs = Math.max(L, Wd) * 0.085;
+  const rows = Math.ceil(bs.length / cols);
+  const g = bs.map((b, k) => { const x = (k % cols) * (L + gx), y = Math.floor(k / cols) * (Wd + gy), pw = b.len / b.parts;
+    let inner = ""; for(let i = 0; i < b.parts; i++){ const p = cropAt(b, i, date), nm = p ? CROP[p.crop].name.replace(/ \(.*\)|,.*/, "") : "";
+      inner += '<rect x="' + (x + pw * i) + '" y="' + y + '" width="' + pw + '" height="' + b.wid + '" style="fill:' + (p ? "var(--fam-" + CROP[p.crop].fam + ")" : "var(--map-soil)") + '"/>' + (i ? '<line class="pl" x1="' + (x + pw * i) + '" y1="' + y + '" x2="' + (x + pw * i) + '" y2="' + (y + b.wid) + '"/>' : "") +
+        (nm ? '<text x="' + (x + pw * (i + .5)) + '" y="' + (y + b.wid / 2) + '" font-size="' + Math.min(fs, pw / Math.max(4, nm.length) * 1.7) + '" class="ct">' + esc(nm) + "</text>" : ""); }
+    return inner + '<rect class="edge" x="' + x + '" y="' + y + '" width="' + b.len + '" height="' + b.wid + '" rx=".04"/><text class="bt" x="' + (x + b.len / 2) + '" y="' + (y + b.wid + fs * 1.1) + '" font-size="' + fs * 1.1 + '">' + esc(b.name) + "</text>"; }).join("");
+  const W = cols * L + (cols - 1) * gx, H = rows * Wd + (rows - 1) * gy + fs * 1.8;
+  return '<svg class="plotmap pr-sch" viewBox="-.05 -.05 ' + (W + .1) + " " + (H + .1) + '" role="img" aria-label="Your beds">' + g + "</svg>";
+}
+const prGrowing = date => { const ids = []; P.plants.forEach(p => { const [a, z] = span(p); if(bedById(p.bed) && a <= date && date < z && !ids.includes(p.crop)) ids.push(p.crop); }); return ids; };
+/* the month's jobs, one line per crop and kind: "mid, late · Sow lettuce · 1A, 2B" */
+function prJobs(a, z){
+  const g = {};
+  allJobs().filter(j => j.date >= a && j.date < z).sort(byDate).forEach(j => {
+    const b = bedById(j.p.bed), t = j.text.replace(" in " + whereText(j.p), ""), k = j.kind + "|" + t;
+    const e = g[k] = g[k] || {kind:j.kind, text:t, when:[], where:[], fam:CROP[j.p.crop].fam, crop:j.p.crop};
+    const w = prWhen(j.date); if(!e.when.includes(w)) e.when.push(w); if(b && !e.where.includes(b.name)) e.where.push(b.name);
+  });
+  return Object.values(g);
+}
+const prLine = (when, text, where, fam) => '<li><i class="pr-box"></i><span class="pr-w">' + esc(when) + "</span><span>" + (fam ? '<i class="pr-dot fam-' + fam + '"></i>' : "") + esc(text) + (where ? ' <small>' + esc(where) + "</small>" : "") + "</span></li>";
+const prList = (items, cap, empty) => items.length ? '<ul class="pr-list">' + items.slice(0, cap).join("") + (items.length > cap ? '<li class="pr-more">and ' + (items.length - cap) + " more: see This week in the app</li>" : "") + "</ul>" : '<p class="pr-none">' + empty + "</p>";
+const prLines = n => '<div class="pr-lines">' + "<i></i>".repeat(n) + "</div>";
+const prTicks = n => '<ul class="pr-list pr-blank">' + '<li><i class="pr-box"></i><span class="pr-w"></span><span></span></li>'.repeat(n) + "</ul>";
+function prCal(d0){
+  const y = d0.getFullYear(), m = d0.getMonth(), days = new Date(y, m + 1, 0).getDate(), lead = (d0.getDay() + 6) % 7, [a, z] = prRange(d0), mk = {};
+  allJobs().forEach(j => { if(j.date >= a && j.date < z && (j.kind === "sow" || j.kind === "plant")){ const k = parse(j.date).getDate(); mk[k] = (mk[k] || "") + " " + j.kind; } });
+  const frost = [P.lf, P.ff].filter(s => s && parse(s).getMonth() === m).map(s => parse(s).getDate());
+  let cells = "<span></span>".repeat(lead);
+  for(let d = 1; d <= days; d++) cells += '<span class="' + (/sow/.test(mk[d] || "") ? "s " : "") + (/plant/.test(mk[d] || "") ? "p" : "") + '">' + d + (frost.includes(d) ? "<em>❄</em>" : "") + "</span>";
+  return '<div class="pr-cal"><div class="pr-cal-h">' + MONTH[m] + " " + y + '</div><div class="pr-cal-g">' + ["M", "T", "W", "T", "F", "S", "S"].map(x => "<b>" + x + "</b>").join("") + cells + '</div><div class="pr-key"><span><i class="s"></i>Sow</span><span><i class="p"></i>Plant out</span>' + (frost.length ? "<span>❄ Frost date</span>" : "") + "</div></div>";
+}
+const prFoot = (n, label) => '<div class="pr-foot"><span>' + esc(P.name || "My plot") + " · " + label + "</span><span>allotmentplan.com · " + n + "</span></div>";
+function prCover(months){
+  const built = P.beds.filter(b => !b.future), ids = []; P.plants.forEach(p => { if(!ids.includes(p.crop) && !CROP[p.crop].gm) ids.push(p.crop); });
+  const busy = months.map(d => P.beds.reduce((n, b) => n + Array.from({length:b.parts}, (_, i) => cropAt(b, i, prMid(d)) ? 1 : 0).reduce((x, y) => x + y, 0), 0));
+  const peak = months[busy.indexOf(Math.max.apply(null, busy))];
+  const stat = (n, t) => '<div class="pr-stat"><b>' + n + "</b><span>" + t + "</span></div>";
+  return '<section class="pr-page pr-cover"><div class="pr-brand">Allotment Planner</div><h1>' + esc(P.name || "My plot") + '</h1><p class="pr-sub">Growing plan, ' + MONTH[months[0].getMonth()] + " " + months[0].getFullYear() + " to " + MONTH[months[11].getMonth()] + " " + months[11].getFullYear() + "</p>" +
+    '<p class="pr-where">' + esc(whereText2()) + " · last spring frost about " + fmt(P.lf) + " · first autumn frost about " + fmt(P.ff) + "</p>" +
+    '<div class="pr-stats">' + stat(built.length, built.length === 1 ? "bed" : "beds") + stat(r1(built.reduce((a, b) => a + bedArea(b), 0)) + " m²", "growing space") + stat(ids.length, ids.length === 1 ? "crop" : "crops") + stat(P.plants.length, P.plants.length === 1 ? "sowing" : "sowings") + "</div>" +
+    '<figure class="pr-fig pr-fig-big">' + prPicture(prMid(peak)) + "<figcaption>Your plot in mid-" + MONTH[peak.getMonth()] + ", its fullest month</figcaption></figure>" +
+    '<h2>What you’re growing</h2><ul class="pr-crops">' + ids.map(id => { const c = CROP[id], w = wantOf(id), beds = Array.from(new Set(P.plants.filter(p => p.crop === id && bedById(p.bed)).map(p => bedById(p.bed).name))); return '<li><i class="pr-dot fam-' + c.fam + '"></i><b>' + esc(c.name) + "</b>" + (w && w.variety ? " " + esc(w.variety) : "") + (beds.length ? " <small>" + esc(beds.join(", ")) + "</small>" : "") + "</li>"; }).join("") + "</ul>" +
+    '<div class="pr-how"><b>Using this plan.</b> There’s a page for each month: what to sow, plant out, pick and clear, with tick boxes, a picture of the plot, the month’s calendar, and space to add your own jobs and notes. Dates are early, mid or late in the month; the weather may move them a week or two.</div>' + prFoot(1, "Overview") + "</section>";
+}
+function prYear(months){
+  const ids = []; P.plants.forEach(p => { if(!ids.includes(p.crop)) ids.push(p.crop); });
+  const s0 = months[0], hIdx = s => { const d = parse(s); return (d.getFullYear() - s0.getFullYear()) * 24 + (d.getMonth() - s0.getMonth()) * 2 + (d.getDate() > 15 ? 1 : 0); };
+  const rows = ids.map(id => { const c = CROP[id], cells = Array(24).fill(""), mark = Array(24).fill("");
+    P.plants.filter(p => p.crop === id).forEach(p => { const d = datesOf(p), s = hIdx(d.sow), pl = d.plant ? hIdx(d.plant) : null, h = hIdx(d.harvest), e = hIdx(d.clear);
+      for(let i = Math.max(0, pl == null ? s : pl); i < Math.min(24, h); i++) if(!cells[i]) cells[i] = "g";
+      for(let i = Math.max(0, h); i <= Math.min(23, e); i++) cells[i] = "h";
+      if(s >= 0 && s < 24) mark[s] = "S"; if(pl != null && pl >= 0 && pl < 24) mark[pl] = mark[pl] === "S" ? "S" : "P"; });
+    return '<tr><th><i class="pr-dot fam-' + c.fam + '"></i>' + esc(c.name) + "</th>" + cells.map((x, i) => '<td class="' + x + (mark[i] ? " m" + mark[i] : "") + '">' + mark[i] + "</td>").join("") + "</tr>"; }).join("");
+  const fs = ids.length > 30 ? " pr-tight" : "";
+  return '<section class="pr-page pr-year' + fs + '"><h1>The year at a glance</h1><p class="pr-sub">Each row is a crop, each column half a month.</p><table class="pr-yt"><thead><tr><th></th>' + months.map(d => '<th colspan="2">' + MON[d.getMonth()] + "</th>").join("") + "</tr></thead><tbody>" + (rows || '<tr><th>Add some crops to fill this in</th>' + "<td></td>".repeat(24) + "</tr>") + "</tbody></table>" +
+    '<div class="pr-key pr-key-y"><span><b class="mS">S</b> Sow</span><span><b class="mP">P</b> Plant out</span><span><i class="g"></i>Growing</span><span><i class="h"></i>Picking</span></div>' + prDates(ids.length) + prFoot(2, "The year at a glance") + "</section>";
+}
+/* every sowing with its dates, under the year chart, as many as fit */
+function prDates(nCrops){
+  const ps = P.plants.filter(p => !CROP[p.crop].gm).sort((a, b) => datesOf(a).sow < datesOf(b).sow ? -1 : 1), room = Math.max(0, Math.floor((205 - (nCrops + 1) * (nCrops > 30 ? 4 : 5.4)) / 5.2));
+  if(!ps.length || room < 4) return "";
+  const dw = s => s ? prWhen(s) + " " + MON[parse(s).getMonth()] : "–";
+  return '<h2 style="margin-top:5mm">Sowing dates</h2><table class="pr-dt"><thead><tr><th>Crop</th><th>Where</th><th>Sow</th><th>Plant out</th><th>First pick</th><th>Clear</th></tr></thead><tbody>' +
+    ps.slice(0, room).map(p => { const c = CROP[p.crop], d = datesOf(p); return '<tr><td><i class="pr-dot fam-' + c.fam + '"></i>' + esc(c.name) + (p.variety ? " <small>" + esc(p.variety) + "</small>" : "") + "</td><td>" + esc(bedById(p.bed) ? whereText(p) : "no space yet") + "</td><td>" + dw(d.sow) + "</td><td>" + (d.plant ? dw(d.plant) : c.how === "sets" ? "planted in place" : "sown in place") + "</td><td>" + dw(d.harvest) + "</td><td>" + dw(d.clear) + "</td></tr>"; }).join("") +
+    "</tbody></table>" + (ps.length > room ? '<p class="pr-more">and ' + (ps.length - room) + " more sowings: see the Calendar in the app</p>" : "");
+}
+function prMonth(d0, n){
+  const m = d0.getMonth() + 1, [a, z] = prRange(d0), mid = prMid(d0), wk = monday(mid), js = prJobs(a, z);
+  const line = e => prLine(e.when.join(", "), e.text, e.where.join(", "), e.fam);
+  const sow = js.filter(e => e.kind === "sow" || e.kind === "plant").map(line);
+  const picking = js.filter(e => e.kind === "harvest"), pickIds = picking.map(e => e.crop);
+  const ongoing = harvestDue(wk).filter(r => !pickIds.includes(r.id.slice(2))).map(r => prLine("all month", r.text.replace(/ every few days| as you need it/, ""), "", CROP[r.id.slice(2)] ? CROP[r.id.slice(2)].fam : ""));
+  const pick = picking.map(line).concat(ongoing, js.filter(e => e.kind === "clear").map(line));
+  const around = ROUTINE.filter(r => PR_AROUND.includes(r.id) && (!r.months || r.months.includes(m)) && (() => { try{ return !r.when || r.when(wk); }catch(e){ return false; } })()).sort((x, y) => PR_AROUND.indexOf(x.id) - PR_AROUND.indexOf(y.id))
+    .map(r => prLine(r.every === 1 ? "weekly" : r.every === 2 ? "fortnight" : "monthly", r.text, "", ""));
+  const prep = prepJobs().filter(j => { const due = j.need ? addDays(j.need, -30) : a; return n === 3 ? due < z : due >= a && due < z; }).map(j => prLine(j.need ? "by " + fmt(j.need) : "soon", j.text, "", ""));
+  const grow = prGrowing(mid);
+  return '<section class="pr-page pr-month"><header class="pr-mh"><div><span class="pr-brand">' + d0.getFullYear() + "</span><h1>" + MONTH[d0.getMonth()] + '</h1></div><p>' + PR_SEASON[d0.getMonth()] + "</p></header>" +
+    '<div class="pr-top"><figure class="pr-fig">' + prPicture(mid) + '<figcaption>Mid-' + MONTH[d0.getMonth()] + ": " + (grow.length ? grow.slice(0, 10).map(id => '<span><i class="pr-dot fam-' + CROP[id].fam + '"></i>' + esc(CROP[id].name.replace(/ \(.*\)/, "")) + "</span>").join("") + (grow.length > 10 ? "<span>+" + (grow.length - 10) + " more</span>" : "") : "<span>beds resting or being got ready</span>") + "</figcaption></figure>" +
+      '<div class="pr-box-sec"><h2>Sow and plant</h2>' + prList(sow, 13, "Nothing to sow or plant this month.") + "</div></div>" +
+    '<div class="pr-mid"><div class="pr-box-sec"><h2>Pick and clear</h2>' + prList(pick, 9, "Nothing ready to pick yet.") + '</div><div class="pr-box-sec"><h2>Around the plot</h2>' + prList(prep.concat(around), 8, "A quiet month: a good time to plan.") + "</div></div>" +
+    '<div class="pr-bot"><div class="pr-box-sec pr-write"><h2>Your own jobs</h2>' + prTicks(5) + "<h2>Notes</h2>" + prLines(5) + "</div>" + prCal(d0) + "</div>" + prFoot(n, MONTH[d0.getMonth()] + " " + d0.getFullYear()) + "</section>";
+}
+function prNotes(n){
+  return '<section class="pr-page pr-notes"><h1>Notes for next year</h1><p class="pr-sub">What did well, what didn’t, and what to grow more or less of.</p>' +
+    '<div class="pr-two"><div class="pr-box-sec"><h2>Grow more of</h2>' + prLines(6) + '</div><div class="pr-box-sec"><h2>Grow less of, or try instead</h2>' + prLines(6) + "</div></div>" +
+    '<div class="pr-box-sec"><h2>What I picked</h2><table class="pr-log"><thead><tr><th>Date</th><th>Crop</th><th>How much</th><th>Notes</th></tr></thead><tbody>' + "<tr><td></td><td></td><td></td><td></td></tr>".repeat(14) + "</tbody></table></div>" +
+    '<div class="pr-box-sec"><h2>Other notes</h2>' + prLines(7) + "</div>" + prFoot(n, "Notes") + "</section>";
+}
+function viewPrint(){
+  const months = prMonths(), chip = (act, v, cur, label) => '<button class="chip" data-act="' + act + '" data-v="' + v + '" aria-pressed="' + (cur === v) + '">' + label + "</button>";
+  const now = new Date(), nowLabel = "From " + MONTH[now.getMonth()];
+  return '<div class="no-print"><button class="back-link" data-act="back" data-parent="plan">← Back</button><div class="hero"><div><p class="eyebrow">Print</p><h1>Your plan on paper</h1></div></div>' +
+    '<div class="card pr-opts"><p style="margin-bottom:12px">An overview, the year at a glance, a page for each month with tick boxes and room to write, and a notes page: 15 pages. Print it, or save it as a PDF to print later or send to someone.</p>' +
+    '<div class="pr-opt"><span class="label">Months</span><span class="chips">' + chip("pr-start", "jan", PR.start, "January to December " + P.year) + (now.getFullYear() !== P.year || now.getMonth() ? chip("pr-start", "now", PR.start, nowLabel + " for a year") : "") + "</span></div>" +
+    '<div class="pr-opt"><span class="label">Paper</span><span class="chips">' + chip("pr-paper", "a4", PR.paper, "A4") + chip("pr-paper", "letter", PR.paper, "US Letter") + "</span></div>" +
+    '<button class="btn primary big" data-act="print">Print or save as PDF</button>' +
+    '<p class="small muted" style="margin-top:10px">To get a PDF, choose <b>Save as PDF</b> as the printer. On an iPhone, tap <b>Print</b> in the share menu, then share the preview to save it. Turn off headers and footers, and keep the scale at 100%, if your browser asks.</p></div>' +
+    (P.plants.length ? "" : '<p class="note warn">Add some crops first, so there’s something to print.</p>') + "</div>" +
+    '<div class="pr-pages pr-' + PR.paper + '">' + prCover(months) + prYear(months) + months.map((d, i) => prMonth(d, i + 3)).join("") + prNotes(15) + "</div>";
+}
+function prFit(){
+  const el = $(".pr-pages"); if(!el) return;
+  el.style.zoom = ""; const pw = PR.paper === "letter" ? 816 : 794, w = $("#main").clientWidth;
+  el.style.zoom = Math.min(1, (w - 4) / pw);
+  let st = $("#pr-page"); if(!st){ st = document.createElement("style"); st.id = "pr-page"; document.head.appendChild(st); }
+  st.textContent = "@page{size:" + (PR.paper === "letter" ? "letter" : "A4") + " portrait;margin:0}";
+}
+addEventListener("resize", () => { if(view === "print") prFit(); });
 function viewCalendar(){
   const y = P.year, ps = P.plants.slice().sort((a, b) => datesOf(a).sow < datesOf(b).sow ? -1 : 1);
   const hIdx = s => { const d = parse(s); if(d.getFullYear() < y) return -1; if(d.getFullYear() > y) return 24; return d.getMonth() * 2 + (d.getDate() > 15 ? 1 : 0); };
@@ -1087,7 +1215,7 @@ function viewPlan(){
   const row = (k, v, btns) => '<div class="pl-row"><div class="pl-v"><span class="pl-k">' + k + "</span><span>" + v + '</span></div><div class="pl-b">' + btns + "</div></div>";
   const btn = (act, label, extra) => '<button class="btn small" data-act="' + act + '"' + (extra || "") + ">" + label + "</button>";
   const set = (k, title, desc, value, inner) => '<details class="set card"' + keep("set-" + k) + '><summary><span class="set-t"><b>' + title + "</b>" + (desc ? '<span class="small muted">' + desc + "</span>" : "") + "</span>" + (value ? '<span class="set-v small">' + value + "</span>" : "") + "</summary>" + inner + "</details>";
-  return '<div class="hero"><div><p class="eyebrow">My plan</p><h1>' + esc(P.name || "My plot") + " " + P.year + '</h1></div><button class="btn small" data-act="nav" data-view="help">Guide</button></div>' +
+  return '<div class="hero"><div><p class="eyebrow">My plan</p><h1>' + esc(P.name || "My plot") + " " + P.year + '</h1></div><div class="row"><button class="btn small primary" data-act="nav" data-view="print">Print my plan</button><button class="btn small" data-act="nav" data-view="help">Guide</button></div></div>' +
     '<div class="card plan-sum">' +
       row("What you want", esc(goalsText()), btn("goals-edit", "Change")) +
       row("Cooking for", '<span class="chips">' + [1, 2, 3, 4, 5, 6].map(n => '<button class="chip" data-act="people" data-n="' + n + '" aria-pressed="' + ((P.people || 2) === n) + '">' + n + (n === 6 ? "+" : "") + "</button>").join("") + "</span>", "") +
@@ -1098,6 +1226,7 @@ function viewPlan(){
       row("Seed trays & pots", TRAY_KEYS.filter(t => capOf(t)).map(t => capOf(t) + " " + (t === "pot7" ? "pots" : TRAYS[t].short)).join(", ") || "None yet", btn("nav", "Trays", ' data-view="trays"')) +
       row("Weekly reminder", (P.tick || {}).remind ? "Added to your phone’s calendar" : "Not set up", btn("remind", (P.tick || {}).remind ? "Change" : "Set up")) +
       row("The whole year", "A calendar of every sowing, to print", btn("nav", "Calendar", ' data-view="cal"')) +
+      row("On paper", "Your plan as a printed planner, or a PDF: a page for each month", btn("nav", "Print my plan", ' data-view="print"')) +
     "</div>" +
     (P.hideSteps && nextSteps().some(x => !x[3]) ? '<p class="small" style="margin:-4px 0 14px"><button class="linkish" data-act="steps-show">Show the Getting started list again</button></p>' : "") +
     inboxCard() +
@@ -1125,7 +1254,7 @@ document.addEventListener("toggle", e => { const d = e.target; if(d && d.dataset
 let NAVN = 0;
 const navState = extra => Object.assign({v:view, ob:view === "start" && W && W.ob ? W.ob.step : null, n:NAVN}, extra || {});
 function pushNav(extra){ NAVN++; try{ history.pushState(navState(extra), ""); }catch(e){} }
-function go(v){ if(v === "more") v = "plan"; if(v === view && !$("#sheet")){ scrollTo(0, 0); return; } const order = ["start", "todo", "garden", "crops", "plan", "cal", "trays", "help"]; document.documentElement.dataset.dir = order.indexOf(v) < order.indexOf(view) ? "back" : "fwd"; closeSheet(); view = v; pushNav(); if(TOUR == null) turnPage(() => { render(); scrollTo(0, 0); }); else render(); }
+function go(v){ if(v === "more") v = "plan"; if(v === view && !$("#sheet")){ scrollTo(0, 0); return; } const order = ["start", "todo", "garden", "crops", "plan", "cal", "trays", "print", "help"]; document.documentElement.dataset.dir = order.indexOf(v) < order.indexOf(view) ? "back" : "fwd"; closeSheet(); view = v; pushNav(); if(TOUR == null) turnPage(() => { render(); scrollTo(0, 0); }); else render(); }
 /* the visible "← Back" on sub-pages: through history if we came from inside the app, otherwise to a sensible parent */
 function goBack(parent){ if(history.state && history.state.n > 0) history.back(); else if(parent === "start" || !P.setupDone) startOnboarding(); else go(parent || "todo"); }
 window.addEventListener("popstate", e => {
@@ -1815,6 +1944,8 @@ document.addEventListener("click", e => {
     part: () => { const b = bedById(el.dataset.bed), i = +el.dataset.part; const sel = gardenMonth || today.slice(0, 7) + "-15"; const prev = P.plants.filter(p => p.bed === b.id && parts(p).includes(i) && span(p)[1] <= sel).map(span).map(s => s[1]).sort().pop() || monday(addDays(sel, -14)); const nextP = P.plants.filter(p => p.bed === b.id && parts(p).includes(i) && span(p)[0] > sel).map(span).map(s => s[0]).sort()[0] || (P.year + 1) + "-03-01"; const from = maxD(prev, thisWeek); pickCrop({gap:{bed:b.id, part:i, from, to:nextP}, gapText:b.name + (b.parts > 1 ? ", part " + LETTER[i] : "") + " is free from " + fmtY(from) + " until " + fmtY(nextP) + "."}); },
     month: () => { gardenMonth = el.dataset.d; render(); },
     print: () => window.print(),
+    "pr-start": () => { PR.start = el.dataset.v; render(); },
+    "pr-paper": () => { PR.paper = el.dataset.v; render(); },
     region: () => { W = W || {}; setup(1); },
     "zone-pick": () => { const z = ZONES.find(x => x[0] === +el.dataset.v); P.region = "intl"; P.zone = z[0]; P.lf = P.year + "-" + z[1]; P.ff = P.year + "-" + z[2]; save(); closeSheet(); render(); toast("Frost dates set for zone " + z[0]); },
     "region-pick": () => { const r = REGIONS.find(x => x[0] === el.dataset.r); P.region = r[0]; if(r[0] !== "custom"){ P.lf = P.year + "-" + r[2]; P.ff = P.year + "-" + r[3]; } save(); if(W && W.quick) return quickSpace(); if(inSetup || (W && W.running)) setup(2); else { closeSheet(); render(); toast(r[0] === "custom" ? "Type your frost dates below" : "Frost dates set for " + r[1]); } },
