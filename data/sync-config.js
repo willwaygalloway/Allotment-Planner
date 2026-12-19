@@ -6,7 +6,7 @@ window.SYNC_URL = "https://allotment-sync.willwaygalloway.workers.dev";
 window.FEEDBACK_URL = window.SYNC_URL;
 /* Your Ko-fi page, e.g. "https://ko-fi.com/yourname": shown as a small "chip in" link next to feedback.
    Leave it empty and nothing is shown. Only ko-fi.com addresses are used. */
-window.KOFI_URL = "";
+window.KOFI_URL = "https://ko-fi.com/willotment";
 /* The planner's own web address. Once it's set, the old address(es) below forward visitors there and
    bring each browser's saved plan with them (see move.js). Leave it empty to stay where it is. */
 window.SITE_HOME = "";
