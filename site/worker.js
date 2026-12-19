@@ -25,7 +25,7 @@ export default {
     const ask = new Headers();
     for(const k of ["accept", "if-none-match", "if-modified-since"]){ const v = req.headers.get(k); if(v) ask.set(k, v); }
     let r;
-    try{ r = await fetch(up + url.pathname + url.search, {method:req.method, headers:ask, redirect:"manual"}); }
+    try{ r = await fetch(up + url.pathname + url.search, {method:req.method, headers:ask, redirect:"manual", cf:{cacheTtl:60}}); }
     catch(e){ return page("The planner can’t be reached just now. Please try again in a minute.", 502, "text/plain; charset=utf-8"); }
     if(r.status === 404) return page(MISSING, 404);
     const res = new Response(r.body, r);
@@ -33,6 +33,10 @@ export default {
     DROP.forEach(k => h.delete(k));
     const loc = h.get("Location");
     if(loc){ const to = new URL(loc, up + url.pathname); if(to.href.startsWith(up + "/")) h.set("Location", to.href.slice(up.length)); }
+    /* browsers check for a newer copy every time (cheap: GitHub answers "not changed"), so updates show at once; fonts keep */
+    const ext = (url.pathname.match(/\.([a-z0-9]+)$/i) || [0, ""])[1].toLowerCase();
+    h.set("Cache-Control", ext === "woff2" ? "public, max-age=31536000, immutable" : "no-cache");
+    ["expires", "age"].forEach(k => h.delete(k));
     secure(h, url.pathname, connect);
     return res;
   }

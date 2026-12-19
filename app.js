@@ -1064,7 +1064,7 @@ function viewGarden(){
   const seg = '<div class="seg no-print view-seg" style="margin-bottom:12px"><button data-act="gview" data-v="map" aria-pressed="' + (gardenView === "map") + '">Plot map</button><button data-act="gview" data-v="list" aria-pressed="' + (gardenView !== "map") + '">Bed by bed</button></div>';
   const gaps = P.plants.length ? gapCard() : "";
   return '<div class="hero"><div><p class="eyebrow">Your beds</p><h1>' + MONTH[parse(sel).getMonth()] + " " + parse(sel).getFullYear() + '</h1></div><div class="row no-print"><button class="btn small" data-act="beds-edit">Edit beds</button><button class="btn small" data-act="print">Print</button></div></div>' + seg + (gardenView === "map" ? "" : prepSummary() + gaps) +
-    (gardenView === "map" && mapMode !== "crops" ? "" : '<div class="scroll-x no-print" style="margin-bottom:16px" id="months">') + (gardenView === "map" && mapMode !== "crops" ? [] : ms).map(m => '<button class="chip" data-act="month" data-d="' + m.d + '" aria-pressed="' + (m.d === sel) + '">' + MON[m.m] + (m.m === 0 || m === ms[0] ? " ’" + String(m.y).slice(2) : "") + "</button>").join("") + (gardenView === "map" && mapMode !== "crops" ? "" : "</div>") +
+    '<div class="scroll-x no-print" style="margin-bottom:16px" id="months">' + ms.map(m => '<button class="chip" data-act="month" data-d="' + m.d + '" aria-pressed="' + (m.d === sel) + '">' + MON[m.m] + (m.m === 0 || m === ms[0] ? " ’" + String(m.y).slice(2) : "") + "</button>").join("") + "</div>" +
     (gardenView === "map" ? viewMap(sel) + prepSummary() + gaps : P.sections.map(sec => { const bs = bedsIn(sec); if(!bs.length) return ""; return '<h2 class="section-h">' + esc(sec.name) + '</h2><div class="beds">' + bs.map(b => bedCard(b, sel, x, ms)).join("") + "</div>"; }).join("")) +
     '<p class="small muted" style="margin-top:14px">Tap a free space to see what would fit there, or a crop to change it. Striped means it’s ready to pick. The bars under each bed show its whole season.</p>';
 }
@@ -1195,6 +1195,18 @@ function prFit(){
   st.textContent = "@page{size:" + (PR.paper === "letter" ? "letter" : "A4") + " portrait;margin:0}";
 }
 addEventListener("resize", () => { if(view === "print") prFit(); });
+/* My plan: the plot month by month (the same picture as the printed plan), stepping through the season */
+let planMonth = null;
+function monthCard(){
+  if(!P.beds.length) return "";
+  const ms = seasonMonths(), cur = planMonth || today.slice(0, 7) + "-15"; let i = ms.findIndex(x => x.d === cur); if(i < 0) i = cur < ms[0].d ? 0 : cur > ms[ms.length - 1].d ? ms.length - 1 : 3;
+  const d = ms[i].d, grow = prGrowing(d);
+  return '<div class="card month-card"><div class="card-h"><h3>Your plot month by month</h3></div>' +
+    '<div class="mc-nav"><button class="btn small" data-act="pm-step" data-d="-1"' + (i ? "" : " disabled") + ' aria-label="Previous month">‹</button><b>' + MONTH[ms[i].m] + " " + ms[i].y + '</b><button class="btn small" data-act="pm-step" data-d="1"' + (i < ms.length - 1 ? "" : " disabled") + ' aria-label="Next month">›</button></div>' +
+    '<div class="mc-pic">' + prPicture(d) + "</div>" +
+    '<p class="small mc-grow">' + (grow.length ? grow.map(id => '<span><i class="dot fam-' + CROP[id].fam + '"></i>' + esc(CROP[id].name) + "</span>").join("") : '<span class="muted">Nothing in the ground this month.</span>') + "</p>" +
+    '<button class="btn small" data-act="pm-open" data-d="' + d + '">Open ' + MONTH[ms[i].m] + " in My plot</button></div>";
+}
 function viewCalendar(){
   const y = P.year, ps = P.plants.slice().sort((a, b) => datesOf(a).sow < datesOf(b).sow ? -1 : 1);
   const hIdx = s => { const d = parse(s); if(d.getFullYear() < y) return -1; if(d.getFullYear() > y) return 24; return d.getMonth() * 2 + (d.getDate() > 15 ? 1 : 0); };
@@ -1230,6 +1242,7 @@ function viewPlan(){
     "</div>" +
     (P.hideSteps && nextSteps().some(x => !x[3]) ? '<p class="small" style="margin:-4px 0 14px"><button class="linkish" data-act="steps-show">Show the Getting started list again</button></p>' : "") +
     inboxCard() +
+    monthCard() +
     '<h2 class="set-h">Settings</h2>' +
     set("sync", "Use it on your phone and computer", "Keep the same plan on all your devices", syncOn() ? "On" : "Off", syncCard()) +
     set("files", "Back up your plan", "Save a copy as a file, or open one", "", '<div class="card"><h3>Keep your plan safe</h3><p class="small" style="margin:6px 0 12px">Your plan saves itself in this browser. To use it on another device, or to keep a copy, save a plan file and open it there.' + (window.showSaveFilePicker ? " On this computer you can also link a file so every change is saved into it." : "") + '</p><div class="row"><button class="btn" data-act="file-save">Save plan file</button><button class="btn" data-act="file-open">Open plan file</button>' + (window.showSaveFilePicker ? '<button class="btn" data-act="file-link">' + (LINK.handle ? "Linked: " + esc(LINK.name) : "Link a plan file") + "</button>" : "") + '</div></div>' + "") +
@@ -1993,7 +2006,9 @@ document.addEventListener("click", e => {
     del: () => { const id = ED.p.id, n = CROP[ED.p.crop].name; closeSheet(); change(() => { P.plants = P.plants.filter(p => p.id !== id); }, n + " removed"); },
     again: () => { const src = P.plants.find(x => x.id === el.dataset.id) || (ED && ED.p); const c = CROP[src.crop]; const s = addWeeks(datesOf(src).sow, c.succ || 4); const q = newPlant(src.crop, monthOf(s), parse(s).getFullYear() - P.year); q.half = parse(s).getDate() > 15 ? "b" : "a"; q.variety = src.variety || ""; q.amount = src.amount; change(() => { P.plants.push(q); placeAll(q, src.area || 0); }, "Next sowing of " + c.name.toLowerCase() + " added for " + fmt(datesOf(q).sow)); closeSheet(); },
     part: () => { const b = bedById(el.dataset.bed), i = +el.dataset.part; const sel = gardenMonth || today.slice(0, 7) + "-15"; const prev = P.plants.filter(p => p.bed === b.id && parts(p).includes(i) && span(p)[1] <= sel).map(span).map(s => s[1]).sort().pop() || monday(addDays(sel, -14)); const nextP = P.plants.filter(p => p.bed === b.id && parts(p).includes(i) && span(p)[0] > sel).map(span).map(s => s[0]).sort()[0] || (P.year + 1) + "-03-01"; const from = maxD(prev, thisWeek); pickCrop({gap:{bed:b.id, part:i, from, to:nextP}, gapText:b.name + (b.parts > 1 ? ", part " + LETTER[i] : "") + " is free from " + fmtY(from) + " until " + fmtY(nextP) + "."}); },
-    month: () => { gardenMonth = el.dataset.d; render(); },
+    month: () => { gardenMonth = el.dataset.d; if(gardenView === "map") mapMode = "crops"; render(); },
+    "pm-step": () => { const ms = seasonMonths(), cur = planMonth || today.slice(0, 7) + "-15"; let i = ms.findIndex(x => x.d === cur); if(i < 0) i = cur < ms[0].d ? 0 : cur > ms[ms.length - 1].d ? ms.length - 1 : 3; planMonth = ms[clamp(i + +el.dataset.d, 0, ms.length - 1)].d; render(); },
+    "pm-open": () => { gardenMonth = el.dataset.d; mapMode = "crops"; go("garden"); },
     print: () => window.print(),
     pod: () => podSheet(),
     "pod-what": () => { ED.what = ED.what === el.dataset.v ? "" : el.dataset.v; $$('[data-act="pod-what"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.v === ED.what)); },
