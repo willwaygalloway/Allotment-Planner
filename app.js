@@ -1184,7 +1184,7 @@ function viewPrint(){
     '<div class="pr-opt"><span class="label">Paper</span><span class="chips">' + chip("pr-paper", "a4", PR.paper, "A4") + chip("pr-paper", "letter", PR.paper, "US Letter") + "</span></div>" +
     '<button class="btn primary big" data-act="print">Print or save as PDF</button>' +
     '<p class="small muted" style="margin-top:10px">To get a PDF, choose <b>Save as PDF</b> as the printer. On an iPhone, tap <b>Print</b> in the share menu, then share the preview to save it. Turn off headers and footers, and keep the scale at 100%, if your browser asks.</p></div>' +
-    (P.plants.length ? "" : '<p class="note warn">Add some crops first, so there’s something to print.</p>') + "</div>" +
+    (P.plants.length ? "" : '<p class="note warn">Add some crops first, so there’s something to print.</p>') + podCard() + "</div>" +
     '<div class="pr-pages pr-' + PR.paper + '">' + prCover(months) + prYear(months) + months.map((d, i) => prMonth(d, i + 3)).join("") + prNotes(15) + "</div>";
 }
 function prFit(){
@@ -1226,7 +1226,7 @@ function viewPlan(){
       row("Seed trays & pots", TRAY_KEYS.filter(t => capOf(t)).map(t => capOf(t) + " " + (t === "pot7" ? "pots" : TRAYS[t].short)).join(", ") || "None yet", btn("nav", "Trays", ' data-view="trays"')) +
       row("Weekly reminder", (P.tick || {}).remind ? "Added to your phone’s calendar" : "Not set up", btn("remind", (P.tick || {}).remind ? "Change" : "Set up")) +
       row("The whole year", "A calendar of every sowing, to print", btn("nav", "Calendar", ' data-view="cal"')) +
-      row("On paper", "Your plan as a printed planner, or a PDF: a page for each month", btn("nav", "Print my plan", ' data-view="print"')) +
+      row("On paper", "Your plan as a printed planner, or a PDF: a page for each month", btn("nav", "Print my plan", ' data-view="print"') + btn("pod", "Printed and posted")) +
     "</div>" +
     (P.hideSteps && nextSteps().some(x => !x[3]) ? '<p class="small" style="margin:-4px 0 14px"><button class="linkish" data-act="steps-show">Show the Getting started list again</button></p>' : "") +
     inboxCard() +
@@ -1727,17 +1727,68 @@ const fbFoot = () => FB_URL || KOFI ? '<div class="fb-foot no-print">' + (FB_URL
 /* the owner's inbox: only on devices opened once with the private owner link (address#owner=KEY) */
 async function ownerFetch(path, opts){ const r = await fetch(FB_URL + "/feedback" + (path || ""), Object.assign({}, opts || {}, {headers:Object.assign({"X-Owner-Key":ownerKey, "Content-Type":"application/json"}, (opts || {}).headers || {})})); if(r.status === 403) throw new Error("key"); if(!r.ok) throw new Error("net"); return r.json(); }
 async function loadInbox(){ if(!ownerKey || !FB_URL) return; try{ const j = await ownerFetch(""); INBOX = {items:j.items, at:Date.now()}; }catch(e){ INBOX = {items:(INBOX && INBOX.items) || [], err:e.message}; } }
-const newCount = () => INBOX ? INBOX.items.filter(x => !x.done).length : 0;
+const newCount = () => INBOX ? INBOX.items.filter(x => !x.done && x.kind !== "print").length : 0;
+/* ---------- "Get it printed and posted": gauging interest in print on demand ----------
+   Opening it records a press (kind "print", text POD_PRESS) so the owner can see how many want it; people can
+   also say which kind and what they'd pay, and leave an email to be told once, when printing starts.
+   They're kept with the feedback (sync/worker.js) and listed in the owner's inbox under "Printed plans". */
+const POD_PRESS = "Pressed Get it printed and posted";
+const POD_KINDS = [["book", "A spiral-bound planner"], ["wall", "A wall planner"], ["both", "Both"]];
+const POD_PRICE = ["Under £10", "£10 to £15", "£15 to £20", "More than £20"];
+const PODKEY = KEY + ":pod";
+const podPost = (text, contact, extra) => fetch(FB_URL + "/feedback", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({kind:"print", text, contact:contact || "", context:Object.assign(fbContext(), extra || {})})});
+function podSheet(){
+  const on = (() => { try{ return localStorage.getItem(PODKEY); }catch(e){ return null; } })();
+  if(FB_URL && !on) podPost(POD_PRESS).catch(() => {});
+  ED = {type:"pod", what:"", price:""};
+  const chips = (act, list) => '<div class="chips" style="margin-bottom:12px">' + list.map(x => '<button class="chip" data-act="' + act + '" data-v="' + esc(Array.isArray(x) ? x[0] : x) + '" aria-pressed="false">' + esc(Array.isArray(x) ? x[1] : x) + "</button>").join("") + "</div>";
+  sheet("Thanks for your interest", '<p style="margin-bottom:10px">We don’t print plans yet, but we’d like to: <b>your own plan printed on good paper and posted to you</b>, as a spiral-bound planner for the shed or a wall planner for the kitchen.</p>' +
+    '<p class="small muted" style="margin-bottom:14px">Pressing the button has told us you’d like it. Every press helps us decide whether to go ahead.</p>' +
+    (on ? '<p class="note" style="margin-bottom:14px">You’re already on the list to hear when it’s ready. Thank you!</p>' : "") +
+    '<p class="label" style="margin-bottom:6px">Which would you like? <span class="muted small">(optional)</span></p>' + chips("pod-what", POD_KINDS) +
+    '<p class="label" style="margin-bottom:6px">What would you pay, with postage? <span class="muted small">(optional)</span></p>' + chips("pod-price", POD_PRICE) +
+    '<div class="field"><label for="pod-email">Your email, to hear when it’s ready <span class="muted small">(optional)</span></label><input type="email" id="pod-email" maxlength="200" autocomplete="email" placeholder="you@example.com"></div>' +
+    '<label class="small" style="display:flex;gap:8px;align-items:flex-start;margin:0 0 6px"><input type="checkbox" id="pod-ok" style="margin-top:3px"> <span>Email me once, when printed plans are ready. My email won’t be used for anything else or passed on, and I can ask to be taken off the list at any time.</span></label>' +
+    '<p class="small muted" id="pod-msg" role="status"></p>',
+    '<button class="btn" data-act="close">No thanks</button><span style="flex:1"></span><button class="btn primary" data-act="pod-send">Send</button>');
+}
+async function podSend(btn){
+  const email = $("#pod-email").value.trim(), ok = $("#pod-ok").checked, msg = $("#pod-msg");
+  if(email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ msg.textContent = "That email doesn’t look quite right."; $("#pod-email").focus(); return; }
+  if(email && !ok){ msg.textContent = "Tick the box so we can email you when it’s ready."; return; }
+  if(!email && !ED.what && !ED.price){ closeSheet(); toast("Thanks: we’ve counted your interest"); return; }
+  if(!FB_URL){ closeSheet(); return; }
+  btn.disabled = true; btn.textContent = "Sending…";
+  const what = (POD_KINDS.find(x => x[0] === ED.what) || [0, ""])[1];
+  const text = [what && "Wants: " + what, ED.price && "Would pay: " + ED.price, email ? "Tell me when it’s ready" : ""].filter(Boolean).join(" · ");
+  try{
+    const r = await podPost(text || "Interested", email, {what:ED.what, price:ED.price, notify:!!email});
+    if(!r.ok) throw new Error(r.status === 429 ? "slow" : "bad");
+    if(email) try{ localStorage.setItem(PODKEY, today); }catch(x){}
+    sheet("Thank you", '<p style="margin-bottom:8px">' + (email ? "You’re on the list. We’ll email you once, when printed plans are ready." : "Thanks: that helps us work out what to make.") + "</p>" + kofiLine(), '<span style="flex:1"></span><button class="btn primary" data-act="close">Done</button>');
+  }catch(e){ btn.disabled = false; btn.textContent = "Send"; msg.textContent = e.message === "slow" ? "Lots of messages from here in the last hour. Please try again later." : "It couldn’t be sent just now. Check you’re online and try again."; }
+}
+const podCard = () => '<div class="card pod-card"><h3>Rather have it printed for you?</h3><p class="small" style="margin:4px 0 12px">Your plan, printed on good paper and posted to your door. We’re seeing whether people would like this.</p><button class="btn" data-act="pod">Get it printed and posted</button></div>';
+/* the owner's view of who wants it */
+const isPress = x => x.kind === "print" && x.text === POD_PRESS;
+function podSummary(items){
+  const all = items.filter(x => x.kind === "print"), presses = all.filter(isPress).length, asks = all.filter(x => !isPress(x)), emails = Array.from(new Set(asks.map(x => x.contact).filter(Boolean)));
+  const tally = (key, list) => list.map(o => { const k = Array.isArray(o) ? o[0] : o, n = asks.filter(x => (x.context || {})[key] === k).length; return n ? esc(Array.isArray(o) ? o[1] : o) + ": " + n : ""; }).filter(Boolean).join(" · ");
+  return {presses, asks, emails, html:'<div class="card pod-sum"><h3>Printed plans</h3><p class="small" style="margin:4px 0 8px"><b>' + plural(presses, "press", "presses") + "</b> of “Get it printed and posted”, <b>" + plural(emails.length, "person", "people") + "</b> waiting for an email.</p>" +
+    (tally("what", POD_KINDS) ? '<p class="small muted">' + tally("what", POD_KINDS) + "</p>" : "") + (tally("price", POD_PRICE) ? '<p class="small muted">' + tally("price", POD_PRICE) + "</p>" : "") +
+    (emails.length ? '<p class="small" style="margin:10px 0 6px">When printing starts, copy the addresses into the <b>Bcc</b> box of one email (so nobody sees anyone else’s), then delete them here.</p><div class="row"><button class="btn small primary" data-act="pod-copy">' + (emails.length === 1 ? "Copy the email" : "Copy all " + emails.length + " emails") + "</button></div>" : "") +
+    (asks.length ? '<ul class="inbox pod-list" style="margin-top:10px">' + asks.map(x => '<li><div class="ib-h"><span class="small muted">' + fmtLong(x.created.slice(0, 10)) + '</span></div><p class="ib-text">' + esc(x.text) + "</p>" + (x.contact ? '<p class="small"><b>' + esc(x.contact) + "</b></p>" : "") + '<div class="row" style="margin-top:6px"><button class="btn small ghost danger" data-act="ib-del" data-id="' + x.id + '">Delete</button></div></li>').join("") + "</ul>" : "") + "</div>"};
+}
 function inboxCard(){
   if(!ownerKey || !FB_URL) return "";
   const n = newCount();
-  return '<div class="card inbox-card"><div class="card-h"><h3>Feedback inbox</h3>' + (n ? '<span class="flag">' + n + " new</span>" : "") + '</div><p class="small muted" style="margin:4px 0 10px">' + (INBOX ? INBOX.err === "key" ? "This device’s owner link has stopped working." : plural(INBOX.items.length, "message") + " from people trying the planner. Only you can see these, on devices you’ve opened with your owner link." : "Loading…") + '</p><div class="row"><button class="btn small primary" data-act="inbox">Open the inbox</button><button class="btn small ghost" data-act="owner-forget">Stop showing it on this device</button></div></div>';
+  return '<div class="card inbox-card"><div class="card-h"><h3>Feedback inbox</h3>' + (n ? '<span class="flag">' + n + " new</span>" : "") + '</div><p class="small muted" style="margin:4px 0 10px">' + (INBOX ? INBOX.err === "key" ? "This device’s owner link has stopped working." : plural(INBOX.items.filter(x => x.kind !== "print").length, "message") + " from people trying the planner" + (INBOX.items.some(x => x.kind === "print") ? ", and " + plural(podSummary(INBOX.items).emails.length, "person", "people") + " waiting to hear about printed plans" : "") + ". Only you can see these, on devices you’ve opened with your owner link." : "Loading…") + '</p><div class="row"><button class="btn small primary" data-act="inbox">Open the inbox</button><button class="btn small ghost" data-act="owner-forget">Stop showing it on this device</button></div></div>';
 }
 function inboxSheet(){
-  ED = {type:"inbox"}; const items = (INBOX && INBOX.items) || [], label = k => (FB_KINDS.find(x => x[0] === k) || FB_KINDS[2])[1];
+  ED = {type:"inbox"}; const all = (INBOX && INBOX.items) || [], pod = podSummary(all), items = all.filter(x => x.kind !== "print"), label = k => (FB_KINDS.find(x => x[0] === k) || FB_KINDS[2])[1];
   const ctx = c => { const bits = [c.page && "page: " + c.page, c.device, c.start, c.beds != null && plural(c.beds, "bed"), c.crops != null && plural(c.crops, "crop"), c.look && "look: " + c.look].filter(Boolean); return bits.length ? '<span class="small muted">' + esc(bits.join(" · ")) + "</span>" : ""; };
   sheet("Feedback inbox", (INBOX && INBOX.err === "net" ? '<p class="note warn small" style="margin-bottom:10px">Couldn’t load new messages just now. Showing what was here last time.</p>' : "") +
-    (items.length ? '<ul class="inbox">' + items.map(x => '<li class="' + (x.done ? "done" : "") + '"><div class="ib-h"><span class="kind ' + (x.kind === "bug" ? "harvest" : x.kind === "idea" ? "sow" : "routine") + '">' + esc(label(x.kind)) + '</span><span class="small muted">' + fmtLong(x.created.slice(0, 10)) + "</span></div><p class=\"ib-text\">" + esc(x.text) + "</p>" + (x.contact ? '<p class="small"><b>From:</b> ' + esc(x.contact) + "</p>" : "") + ctx(x.context || {}) +
+    (pod.presses || pod.asks.length ? pod.html + '<h3 style="margin:14px 0 8px">Feedback</h3>' : "") + (items.length ? '<ul class="inbox">' + items.map(x => '<li class="' + (x.done ? "done" : "") + '"><div class="ib-h"><span class="kind ' + (x.kind === "bug" ? "harvest" : x.kind === "idea" ? "sow" : "routine") + '">' + esc(label(x.kind)) + '</span><span class="small muted">' + fmtLong(x.created.slice(0, 10)) + "</span></div><p class=\"ib-text\">" + esc(x.text) + "</p>" + (x.contact ? '<p class="small"><b>From:</b> ' + esc(x.contact) + "</p>" : "") + ctx(x.context || {}) +
       '<div class="row" style="margin-top:8px"><button class="btn small" data-act="ib-done" data-id="' + x.id + '" data-v="' + (x.done ? 0 : 1) + '">' + (x.done ? "Mark as new" : "Mark as dealt with") + '</button><button class="btn small ghost danger" data-act="ib-del" data-id="' + x.id + '">Delete</button></div></li>').join("") + "</ul>" : '<p class="muted">No feedback yet. Share the planner’s link and messages will appear here.</p>'),
     '<button class="btn" data-act="inbox-refresh">Check for new</button><span style="flex:1"></span><button class="btn primary" data-act="close">Done</button>', true);
 }
@@ -1944,6 +1995,11 @@ document.addEventListener("click", e => {
     part: () => { const b = bedById(el.dataset.bed), i = +el.dataset.part; const sel = gardenMonth || today.slice(0, 7) + "-15"; const prev = P.plants.filter(p => p.bed === b.id && parts(p).includes(i) && span(p)[1] <= sel).map(span).map(s => s[1]).sort().pop() || monday(addDays(sel, -14)); const nextP = P.plants.filter(p => p.bed === b.id && parts(p).includes(i) && span(p)[0] > sel).map(span).map(s => s[0]).sort()[0] || (P.year + 1) + "-03-01"; const from = maxD(prev, thisWeek); pickCrop({gap:{bed:b.id, part:i, from, to:nextP}, gapText:b.name + (b.parts > 1 ? ", part " + LETTER[i] : "") + " is free from " + fmtY(from) + " until " + fmtY(nextP) + "."}); },
     month: () => { gardenMonth = el.dataset.d; render(); },
     print: () => window.print(),
+    pod: () => podSheet(),
+    "pod-what": () => { ED.what = ED.what === el.dataset.v ? "" : el.dataset.v; $$('[data-act="pod-what"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.v === ED.what)); },
+    "pod-price": () => { ED.price = ED.price === el.dataset.v ? "" : el.dataset.v; $$('[data-act="pod-price"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.v === ED.price)); },
+    "pod-send": () => podSend(el),
+    "pod-copy": async () => { const e = podSummary(INBOX.items).emails; try{ await navigator.clipboard.writeText(e.join(", ")); toast("Copied " + plural(e.length, "email") + ": paste them into Bcc"); }catch(x){ prompt("Copy these addresses:", e.join(", ")); } },
     "pr-start": () => { PR.start = el.dataset.v; render(); },
     "pr-paper": () => { PR.paper = el.dataset.v; render(); },
     region: () => { W = W || {}; setup(1); },

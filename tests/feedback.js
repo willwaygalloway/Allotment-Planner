@@ -41,6 +41,22 @@ const OWNER = "test-owner-key-0123456789";
   ok(peek === 403, "the inbox can't be read without the owner key");
   ok(!(await t.evaluate(() => !!document.querySelector(".inbox-card"))), "testers don't see an inbox");
 
+  // print on demand: a tester presses "Get it printed and posted", picks options and leaves an email
+  await t.goto("about:blank"); await t.goto("http://localhost:8766/"); await t.waitForTimeout(400);
+  await t.click('[data-act="example"]'); await t.waitForTimeout(400);
+  await t.click('.nav [data-view="plan"]'); await t.waitForTimeout(300); await t.click('.hero [data-view="print"]'); await t.waitForTimeout(500);
+  await t.click('[data-act="pod"]'); await t.waitForTimeout(300);
+  ok(await t.isVisible("#sheet >> text=Thanks for your interest"), "the button says thanks for your interest");
+  await t.click('[data-act="pod-what"][data-v="book"]'); await t.click('[data-act="pod-price"] >> nth=1');
+  await t.fill("#pod-email", "grower@example.com"); await t.click('[data-act="pod-send"]'); await t.waitForTimeout(200);
+  ok(/Tick the box/.test(await t.textContent("#pod-msg")), "an email needs the tick to say they're happy to be emailed");
+  await t.check("#pod-ok"); await t.screenshot({path:OUT + "/pod-phone.png"}); await t.click('[data-act="pod-send"]'); await t.waitForTimeout(500);
+  ok(await t.isVisible("text=You’re on the list"), "they're told they're on the list");
+  await t.click('#sheet .foot [data-act="close"]'); await t.waitForTimeout(200);
+  await t.click('[data-act="pod"]'); await t.waitForTimeout(300);
+  ok(await t.isVisible("text=already on the list"), "next time it remembers they're on the list");
+  await t.click('#sheet .foot [data-act="close"]');
+
   // the owner opens the private link once, then reads the inbox
   const o = await mk({viewport:{width:1200, height:900}});
   await o.goto("http://localhost:8766/#owner=" + OWNER); await o.waitForTimeout(800);
@@ -50,15 +66,18 @@ const OWNER = "test-owner-key-0123456789";
   await o.click('.nav [data-view="plan"]'); await o.waitForTimeout(400);
   ok(await o.isVisible(".inbox-card >> text=2 new"), "My plan shows 2 new messages (not the robot's)");
   await o.click('[data-act="inbox"]'); await o.waitForTimeout(500);
-  const items = await o.$$eval(".inbox li .ib-text", l => l.map(x => x.textContent));
+  const items = await o.$$eval(".inbox:not(.pod-list) li .ib-text", l => l.map(x => x.textContent));
   ok(items.length === 2 && items.includes("Please add a watering log"), "both messages are in the inbox");
   ok(await o.isVisible(".inbox >> text=From: Sam"), "the tester's name shows");
   ok(await o.isVisible(".inbox >> text=phone or tablet"), "with which page and device it came from");
+  ok(await o.isVisible("text=1 press of"), "the inbox counts presses of the print button");
+  ok(await o.isVisible(".pod-sum >> text=grower@example.com") && await o.isVisible(".pod-sum >> text=A spiral-bound planner: 1"), "and lists who wants telling, what and for how much");
+  ok(await o.isVisible('[data-act="pod-copy"]'), "with a button to copy all the emails");
   await o.screenshot({path:OUT + "/fb-desk-inbox.png"});
   await o.click('[data-act="ib-done"] >> nth=0'); await o.waitForTimeout(400);
-  ok(await o.$$eval(".inbox li.done", l => l.length) === 1, "a message can be marked as dealt with");
+  ok(await o.$$eval(".inbox:not(.pod-list) li.done", l => l.length) === 1, "a message can be marked as dealt with");
   await o.click('[data-act="ib-del"] >> nth=1'); await o.click('[data-act="ib-del"] >> nth=1'); await o.waitForTimeout(400);
-  ok(await o.$$eval(".inbox li", l => l.length) === 1, "a message can be deleted");
+  ok(await o.$$eval(".inbox:not(.pod-list) li", l => l.length) === 1, "a message can be deleted");
   await o.click('#sheet .sheet-h [data-act="close"]').catch(() => {}); await o.waitForTimeout(300);
   await o.evaluate(() => { const d = document.querySelector('details.set[data-keep="set-kofi"], details[data-keep="set-kofi"]'); if(d){ d.open = true; d.scrollIntoView(); } }); await o.waitForTimeout(200);
   ok(await o.isVisible('a.btn.kofi-a'), "Settings has a Help keep it free row with a Ko-fi button");

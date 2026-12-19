@@ -894,3 +894,4 @@ body.onboarding{padding-bottom:24px}
 .pr-dt th{text-align:left;color:#4B544C;font-weight:700;padding:0 1.5mm 1mm 0;border-bottom:.6pt solid var(--rule)}
 .pr-dt td{padding:.9mm 1.5mm .9mm 0;border-bottom:.4pt solid #EDE8DC;white-space:nowrap}
 .pr-dt small{color:#6B736C}
+.pod-card{margin-top:14px}.pod-sum h3{margin:0}

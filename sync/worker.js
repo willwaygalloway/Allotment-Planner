@@ -6,7 +6,7 @@
    hash is in the OWNER_KEY_HASH secret (sent as the X-Owner-Key header). */
 const MAX_BYTES = 1_000_000;
 const CODE_RE = /^[a-z0-9]{24,64}$/;
-const KINDS = ["bug", "idea", "comment"];
+const KINDS = ["bug", "idea", "comment", "print"];
 const PER_HOUR = 10;
 
 export default {
