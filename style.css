@@ -751,3 +751,31 @@ body.onboarding{padding-bottom:24px}
 .crop-card .cc-head .danger{grid-column:2;grid-row:1}
 .ob-dots i{background:var(--ink-3);opacity:.28}
 .ob-dots i.on{background:var(--leaf);opacity:1}
+
+/* ============ v15: crops as names, skip, getting started, settings titles ============ */
+.crop-card{padding:0}
+.cc-wrap>summary.cc-title{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px 14px 20px;min-height:56px}
+.cc-wrap>summary.cc-title::-webkit-details-marker{display:none}
+.cc-title b{font-family:var(--f-display);font-size:19px;font-weight:800}
+.cc-title::after{content:"";margin-left:auto;width:10px;height:10px;border-right:2.5px solid var(--ink-3);border-bottom:2.5px solid var(--ink-3);transform:rotate(45deg);transition:transform .15s}
+.cc-wrap[open]>.cc-title::after{transform:rotate(-135deg)}
+.cc-title:focus-visible{outline:3px solid var(--frost);outline-offset:-3px;border-radius:var(--r)}
+.cc-flag{font-size:12.5px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--alert-soft);color:var(--alert)}
+.cc-body{padding:0 16px 16px 20px}
+.crop-card .cc-head{grid-template-columns:1fr auto}
+.crop-card .cc-head select{grid-column:1;grid-row:1}
+.ob-skip{margin-right:auto}
+.ob-own{margin-top:12px}
+.ob-own>summary{list-style:none;cursor:pointer;display:inline-block;padding:6px 0}
+.ob-own>summary::-webkit-details-marker{display:none}
+.view-seg{display:flex;width:100%;max-width:420px}
+.view-seg button{flex:1}
+.gs-list .lbl{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
+.gs-go{text-align:left;font-size:17px;color:var(--ink);text-decoration:none}
+.gs-go:hover{color:var(--leaf);text-decoration:underline}
+.gs-list .job.done .gs-go{text-decoration:line-through;color:var(--ink-3);font-weight:400}
+.set>summary{align-items:center}
+.set-t{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
+.set-t b{font-size:16.5px}
+.set-v{color:var(--ink-2);font-weight:700;white-space:nowrap}
+.set>summary b{flex:none}

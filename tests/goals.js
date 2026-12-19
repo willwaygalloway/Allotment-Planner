@@ -62,7 +62,7 @@ const PEOPLE = [
       }
       if(who.label === "family"){
         await page.click('.nav [data-view="todo"]'); await page.waitForTimeout(400);
-        ok(!(await page.isVisible('.step-list [data-act="stock-edit"]')), tag + "a shorter Next steps list (no trays or map)");
+        ok(!(await page.isVisible('.gs-list [data-act="stock-edit"]')), tag + "a shorter Getting started list (no trays)");
       }
       // goals can be changed later from Settings
       if(who.label === "most" && dev === "phone"){

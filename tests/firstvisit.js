@@ -24,7 +24,7 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     await page.click('[data-act="ob-next"]'); await page.waitForTimeout(200);
     ok(/grown veg before/.test(await h1()), tag + "the first question: have you grown veg before");
     await page.click('[data-act="ob-exp"][data-v="new"]'); await page.waitForTimeout(250);
-    ok(/where in the UK/.test(await h1()), tag + "one tap moves on to the next question");
+    ok(/where do you grow/i.test(await h1()), tag + "one tap moves on to the next question");
     await page.goBack(); await page.waitForTimeout(250);
     ok(/grown veg before/.test(await h1()), tag + "the back gesture returns to the previous question");
     await page.click('[data-act="ob-exp"][data-v="new"]'); await page.waitForTimeout(250);
@@ -32,7 +32,7 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     ok(/grown veg before/.test(await h1()), tag + "and so does the ← Back link");
     await page.click('[data-act="ob-exp"][data-v="new"]'); await page.waitForTimeout(250);
     await page.click('[data-act="ob-region"][data-v="south"]'); await page.waitForTimeout(250);
-    ok((await page.$$(".ob h1")).length === 1 && (await page.$$(".ob-dots i.on")).length === 3, tag + "progress dots show where you are");
+    ok((await page.$$(".ob h1")).length === 1 && (await page.$$(".ob-dots i.on")).length >= 3, tag + "progress dots show where you are");
     await page.click('[data-act="ob-next"]'); await page.waitForTimeout(200);
     await page.click('[data-act="ob-size"][data-v="0"]'); await page.waitForTimeout(250);
     await page.click('[data-act="ob-ready"][data-v="5"]'); await page.waitForTimeout(250);
@@ -49,8 +49,8 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     // the tour: one card per tab
     await page.click('[data-act="tour"]'); await page.waitForTimeout(300);
     const seen = [];
-    for(let i = 0; i < 4; i++){ seen.push(await page.textContent(".tour h3")); if(i < 3){ await page.click('.tour [data-act="tour-go"] >> text=Next'); await page.waitForTimeout(250); } }
-    ok(seen.join(",") === "This week,My plot,Crops,My plan", tag + "the tour visits the four tabs: " + seen.join(", "));
+    for(let i = 0; i < 5; i++){ seen.push(await page.textContent(".tour h3")); if(i < 4){ await page.click('.tour [data-act="tour-go"] >> text=Next'); await page.waitForTimeout(250); } }
+    ok(seen.slice(0, 4).join(",") === "This week,My plot,Crops,My plan" && /more/.test(seen[4]), tag + "the tour visits the four tabs, then the extras: " + seen.join(", "));
     await shot("4tour");
     await page.click('.tour [data-act="tour-end"] >> text=Got it'); await page.waitForTimeout(200);
     ok(!(await page.$(".tour")), tag + "the tour closes");
@@ -80,6 +80,9 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     // crop cards: the summary line, with the detail behind Change amounts
     await page.click('.nav [data-view="crops"]'); await page.waitForTimeout(400);
     const first = await page.$eval(".crop-card", c => c.id.slice(3));
+    ok(!(await page.isVisible("#cc-" + first + " .cc-body")), tag + "crops start as just their names");
+    await page.click("#cc-" + first + " .cc-title"); await page.waitForTimeout(150);
+    ok(await page.isVisible("#cc-" + first + " .cc-body"), tag + "tapping a name opens the crop");
     ok(!(await page.isVisible("#cc-" + first + ' [data-act="amt"]')), tag + "amounts are tucked away");
     await page.click("#cc-" + first + " .cc-amt summary"); await page.waitForTimeout(150);
     ok(await page.isVisible("#cc-" + first + ' [data-act="amt"]'), tag + "Change amounts opens them");
@@ -89,10 +92,34 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     await page.locator("#cc-" + first).screenshot({path:OUT + "/v-" + label + "-5card.png"});
     await page.click('.nav [data-view="todo"]'); await page.waitForTimeout(400);
     const order = await page.$$eval("#main .card h3", l => l.map(x => x.textContent).slice(0, 2));
-    ok(order[0] === "To do this week", tag + "This week starts with this week’s jobs (" + order.join(", ") + ")");
+    ok(order[0] === "Getting started" && order[1] === "To do this week", tag + "This week starts with Getting started, then this week’s jobs (" + order.join(", ") + ")");
+    ok(!(await page.isVisible(".card.routine")), tag + "no regular jobs until you choose some");
     await shot("6week");
     await ctx.close();
   }
+  // skipping, and growing outside the UK
+  { const ctx = await b.newContext(devices["Pixel 7"]); const page = await ctx.newPage();
+    page.on("pageerror", e => errs.push(e.message)); page.on("console", m => { if(m.type() === "error") errs.push(m.text()); });
+    await page.goto("http://localhost:8766/"); await page.waitForTimeout(400);
+    await page.click('[data-act="ob-skipall"]'); await page.waitForTimeout(300);
+    ok(/suggest/.test(await page.textContent("#main h1")) && (await page.$$(".ob-tiles .tile[aria-pressed=true]")).length >= 5, "skip the questions: straight to starter crops");
+    await page.goto("http://localhost:8766/"); await page.evaluate(() => localStorage.clear()); await page.reload(); await page.waitForTimeout(400);
+    await page.click('[data-act="ob-next"]'); await page.waitForTimeout(200);
+    await page.click('[data-act="ob-skip"]'); await page.waitForTimeout(200);
+    ok(/where do you grow/i.test(await page.textContent("#main h1")), "Skip moves past a question");
+    await page.click('[data-act="ob-region"][data-v="intl"]'); await page.waitForTimeout(300);
+    ok(/growing zone/.test(await page.textContent("#main h1")), "somewhere else in the world asks for a growing zone");
+    await page.screenshot({path:OUT + "/v-phone-7zone.png"});
+    await page.click('[data-act="ob-zone"][data-v="6"]'); await page.waitForTimeout(300);
+    const pl = await page.evaluate(() => ({lf:window.__plan.P.lf, region:window.__plan.P.region, zone:window.__plan.P.zone}));
+    ok(pl.region === "intl" && pl.zone === 6 && pl.lf.slice(5) === "04-25", "zone 6 sets a last frost of about 25 April (" + pl.lf + ")");
+    ok(/How many beds/.test(await page.textContent("#main h1")), "then on to the beds");
+    await page.goBack(); await page.waitForTimeout(250);
+    await page.click(".ob-own > summary"); await page.selectOption("#ob-lf-p", "m"); await page.selectOption("#ob-lf-m", "2027-03"); await page.selectOption("#ob-ff-p", "l"); await page.selectOption("#ob-ff-m", "2027-11");
+    await page.click('[data-act="ob-ownfrost"]'); await page.waitForTimeout(250);
+    const own = await page.evaluate(() => [window.__plan.P.lf, window.__plan.P.ff, window.__plan.P.zone]);
+    ok(own[0] === "2027-03-15" && own[1] === "2027-11-25" && own[2] == null, "or type your own frost dates (" + own.join(", ") + ")");
+    await ctx.close(); }
   console.log("errors", JSON.stringify(errs));
   await b.close();
 })();

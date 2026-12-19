@@ -1,6 +1,6 @@
 /* Month-and-early/mid/late dates, running late (knock-on effects and fixes), and the now / plan maps.
    Run with the site served on :8766 (python3 -m http.server 8766). */
-const {chromium, devices} = require("playwright"); const {onboard} = require("./helpers"); const OUT = __dirname + "/shots"; require("fs").mkdirSync(OUT, {recursive:true});
+const {chromium, devices} = require("playwright"); const {onboard, openCrop} = require("./helpers"); const OUT = __dirname + "/shots"; require("fs").mkdirSync(OUT, {recursive:true});
 const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCode = 1; } else console.log("ok  ", msg); };
 (async () => {
   const b = await chromium.launch(); const errs = [];
@@ -15,7 +15,7 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     await page.click('.nav [data-view="crops"]'); await page.waitForTimeout(300);
 
     // ---- dates: month and early / mid / late
-    await page.click('#cc-lettuce .cc-sow summary'); await page.click('#cc-lettuce .pcard >> nth=0'); await page.waitForTimeout(200);
+    await openCrop(page, "lettuce"); await page.click('#cc-lettuce .cc-sow summary'); await page.click('#cc-lettuce .pcard >> nth=0'); await page.waitForTimeout(200);
     await page.click("#sheet details summary");
     ok(await page.isVisible("#d-sow-m") && await page.isVisible("#d-sow-p"), label + ": dates are a month and early / mid / late");
     await page.selectOption("#d-sow-p", "l"); await page.selectOption("#d-sow-m", "2027-03");

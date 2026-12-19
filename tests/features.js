@@ -1,7 +1,7 @@
 /* New features: phone-friendly map, "Planted" beds with what's growing, standard portions,
    seed order paste, seeds to sow, sow-little-and-often notes, and gaps to fill.
    Run with the site served on :8766 (python3 -m http.server 8766). */
-const {chromium, devices} = require("playwright"); const {onboard, amounts, setting} = require("./helpers"); const OUT = __dirname + "/shots"; require("fs").mkdirSync(OUT, {recursive:true});
+const {chromium, devices} = require("playwright"); const {onboard, amounts, setting, openCrop} = require("./helpers"); const OUT = __dirname + "/shots"; require("fs").mkdirSync(OUT, {recursive:true});
 const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCode = 1; } else console.log("ok  ", msg); };
 (async () => {
   const b = await chromium.launch();
@@ -26,7 +26,9 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     ok(p.wants.find(w => w.crop === "potato-early").amt.por === 400, "standard portion for two: potatoes 400 g");
     const b1a = p.beds[0].id;
     ok(!p.plants.some(q => q.bed === b1a), "planner leaves the planted bed alone until told what's in it");
-    ok(await page.isVisible(".succ"), "sow-little-and-often note on a crop card");
+    ok(!(await page.isVisible("#cc-lettuce .succ")), "crops start as just their names");
+    await openCrop(page, "lettuce");
+    ok(await page.isVisible("#cc-lettuce .succ"), "tapping the name opens it: sow-little-and-often note on the lettuce");
     ok(!(await page.isVisible("#cc-lettuce .seed-line")), "seed details tucked away under Change amounts");
     await amounts(page, "lettuce");
     ok(await page.isVisible("#cc-lettuce .seed-line"), "seeds to sow shown under Change amounts");

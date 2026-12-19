@@ -1,4 +1,4 @@
-const {chromium, devices} = require("playwright"); const {onboard, amounts} = require("./helpers"); const OUT = __dirname + "/shots"; require("fs").mkdirSync(OUT, {recursive:true});
+const {chromium, devices} = require("playwright"); const {onboard, amounts, openCrop, setting} = require("./helpers"); const OUT = __dirname + "/shots"; require("fs").mkdirSync(OUT, {recursive:true});
 (async () => {
   const b = await chromium.launch();
   for(const [label, opts] of [["desk", {viewport:{width:1200, height:900}}], ["phone", devices["iPhone 13"]]]){
@@ -21,15 +21,15 @@ const {chromium, devices} = require("playwright"); const {onboard, amounts} = re
     await amounts(page, "lettuce"); await page.click('#cc-lettuce [data-act="amt"][data-k="pw"][data-v="3"]');
     await shot("5crops-edit", true);
     // move a courgette sowing to the shady bed
-    await page.click('#cc-courgettes .cc-sow summary'); await page.click('#cc-courgettes .pcard >> nth=0');
+    await openCrop(page, "courgettes"); await page.click('#cc-courgettes .cc-sow summary'); await page.click('#cc-courgettes .pcard >> nth=0');
     const opts2 = await page.$$eval('#c-where option', os => os.map(o => o.textContent).slice(0, 12)); console.log(opts2.join(" | "));
     const shady = await page.$$eval('#c-where option', os => (os.find(o => /too shady/.test(o.textContent)) || {}).value);
     if(shady){ await page.selectOption('#c-where', shady); } await shot("6move");
     await page.click('[data-act="save-crop"]');
-    await page.click('.nav [data-view="todo"]'); await page.click('[data-act="routine-edit"]'); await shot("7routine");
+    await setting(page, "routine"); await page.click('details[data-keep="set-routine"] [data-act="routine-edit"]'); await shot("7routine");
     await page.fill('#r-text', 'Feed the fruit trees'); await page.selectOption('#r-when', 'spring'); await page.click('[data-act="radd"]');
     await page.check('[data-routine="tools"]'); await page.selectOption('[data-revery="compost"]', '2');
-    await page.click('#sheet .foot [data-act="close"]'); await shot("8todo", true);
+    await page.click('#sheet .foot [data-act="close"]'); await page.click('.nav [data-view="todo"]'); await page.waitForTimeout(400); await shot("8todo", true);
     console.log(label, await page.evaluate(() => { const P = __plan.P; return "stage " + P.stage + " wants " + P.wants.map(w => w.crop + ":" + JSON.stringify(w.amt)).join(" ") + "\nplants " + P.plants.length + " unplaced " + P.plants.filter(p => !P.beds.some(b => b.id === p.bed)).length + "\nharvest Jul " + JSON.stringify(__plan.harvestDue("2027-07-12").map(r => r.text)) + "\nroutine " + JSON.stringify(P.routine); }));
     console.log(label, "errors", errs); await ctx.close();
   }

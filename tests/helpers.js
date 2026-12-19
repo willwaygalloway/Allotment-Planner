@@ -25,8 +25,10 @@ async function onboard(page, o = {}){
   await page.click('[data-act="ob-make"]'); await wait(400);
   if(!o.stayDone){ await page.click('[data-act="ob-finish"]'); await wait(400); }
 }
+/* open a crop on the Crops tab (they start as just their names) */
+async function openCrop(page, id){ const open = await page.$eval("#cc-" + id + " .cc-wrap", d => d.open); if(!open) await page.click("#cc-" + id + " .cc-title"); await page.waitForTimeout(120); }
 /* open a crop card's "Change amounts" */
-async function amounts(page, id){ const open = await page.$eval("#cc-" + id + " .cc-amt", d => d.open); if(!open) await page.click("#cc-" + id + " .cc-amt summary"); await page.waitForTimeout(120); }
+async function amounts(page, id){ await openCrop(page, id); const open = await page.$eval("#cc-" + id + " .cc-amt", d => d.open); if(!open) await page.click("#cc-" + id + " .cc-amt summary"); await page.waitForTimeout(120); }
 /* open a settings row on My plan */
 async function setting(page, k){ await page.click('.nav [data-view="plan"]'); await page.waitForTimeout(400); const open = await page.$eval('details[data-keep="set-' + k + '"]', d => d.open); if(!open) await page.click('details[data-keep="set-' + k + '"] > summary'); await page.waitForTimeout(150); }
-module.exports = {onboard, amounts, setting};
+module.exports = {onboard, amounts, setting, openCrop};
