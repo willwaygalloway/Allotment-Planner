@@ -24,6 +24,8 @@ async function onboard(page, o = {}){
   if(o.stopAtCrops) return;
   await page.click('[data-act="ob-make"]'); await wait(400);
   if(!o.stayDone){ await page.click('[data-act="ob-finish"]'); await wait(400); }
+  /* new plans plan in square metres first; most tests want the crops in beds, as "Put my crops in beds" does */
+  if(o.place !== false) await page.evaluate(() => window.__plan.placeNow());
 }
 /* open a crop on the Crops tab (they start as just their names) */
 async function openCrop(page, id){ const open = await page.$eval("#cc-" + id + " .cc-wrap", d => d.open); if(!open) await page.click("#cc-" + id + " .cc-title"); await page.waitForTimeout(120); }

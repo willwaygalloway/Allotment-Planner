@@ -34,6 +34,9 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     ok(p.beds.length === 8 && p.beds.every(x => x.len === 2.4) && p.sections.length === 2, "the first visit made 8 beds of 8 × 4 ft in two sections");
     await page.click('[data-act="ob-finish"]'); await page.waitForTimeout(300); await page.click('.nav [data-view="crops"]'); await page.waitForTimeout(300);
     p = await P();
+    ok(p.plants.length && p.plants.every(q => !q.bed) && await page.isVisible(".space-chart"), "a new plan starts in square metres: a month-by-month space chart, nothing in beds yet");
+    await page.click('.space-top [data-act="fill"]'); await page.waitForTimeout(400);
+    p = await P();
     ok(p.wants.find(w => w.crop === "fl-sweetpea").amt.n === 10, "sweet peas planned as 10 plants");
     ok(p.plants.some(q => q.crop === "fl-cosmos" && q.bed), "cosmos placed in a bed");
     await amounts(page, "fl-sweetpea"); await page.click('#cc-fl-sweetpea [data-act="amt"][data-k="n"][data-v="20"]'); await page.waitForTimeout(200);
