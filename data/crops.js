@@ -182,6 +182,22 @@ const FLOWER_CROPS = [
 ];
 FLOWER_CROPS.forEach(c => { c.flower = true; });
 CROPS.push.apply(CROPS, FLOWER_CROPS);
+/* ---------- fruit: planted once and kept for years (perennial), picked in season every year ----------
+   pick = picking months; th = weeks from planting to the first picking; they stay in their bed (hw ten years). */
+const FRUIT_CROPS = [
+  {id:"strawberries", name:"Strawberries", fam:"fruit", how:"sets", sp:25, th:40, hw:520, start:"Plant strawberry plants", pick:[6,7],
+   huw:H([8,9],[],null,[6,7]), tip:"Plant in late summer for a full crop next June. Tuck straw under the fruit, net against birds, and replace the plants every three or four years."},
+  {id:"raspberries", name:"Raspberries", fam:"fruit", how:"sets", sp:30, th:30, hw:520, start:"Plant raspberry canes", pick:[7,8,9],
+   huw:H([11,12,1],[],null,[7,8,9]), tip:"Plant bare-root canes in winter against posts and wires. Summer kinds fruit on last year’s canes, autumn kinds on this year’s."},
+  {id:"blueberries", name:"Blueberries", fam:"fruit", how:"sets", sp:100, th:30, hw:520, start:"Plant blueberry bushes", pick:[7,8,9],
+   huw:H([11,12,1,2],[],null,[7,8,9]), tip:"They need acid soil: most allotments are too limey, so grow them in big pots or a bed of ericaceous compost, watered with rainwater. Two kinds crop better than one."},
+  {id:"gooseberries", name:"Gooseberries", fam:"fruit", how:"sets", sp:100, th:26, hw:520, start:"Plant gooseberry bushes", pick:[6,7],
+   huw:H([11,12,1,2],[],null,[6,7]), tip:"Plant bare-root bushes in winter. Prune to an open goblet shape so you can reach the fruit and air gets in."},
+  {id:"rhubarb", name:"Rhubarb", fam:"fruit", how:"sets", sp:60, th:68, hw:520, start:"Plant rhubarb crowns", pick:[4,5,6,7],
+   huw:H([11,12,1,2,3],[],null,[4,5,6,7]), tip:"Plant crowns in winter and don’t pull any stalks the first year. Stop picking in July so the plant builds up for next year; mulch it each winter."}
+];
+FRUIT_CROPS.forEach(c => { c.perennial = true; });
+CROPS.push.apply(CROPS, FRUIT_CROPS);
 /* ---------- how easy, how much, how often ----------
    level: "easy" = staples and easy to grow, "try" = a bit more care, "skill" = needs warmth, space,
    a long season or pest protection. Based on Which? Gardening's easiest veg (lettuce, beans,
@@ -192,6 +208,7 @@ CROPS.push.apply(CROPS, FLOWER_CROPS);
    keep: months it stores (0 = eat fresh). succ / sowings: weeks between repeat sowings and the
    most sowings worth planning, following Charles Dowding and the RHS on successional sowing. */
 const GUIDE = {
+  "strawberries":{level:"easy", eat:[150,2,5,1.5], keep:6}, "raspberries":{level:"easy", eat:[125,2,8,1], keep:9}, "blueberries":{level:"try", eat:[100,2,8,3], keep:9}, "gooseberries":{level:"easy", eat:[150,1,5,4], keep:9}, "rhubarb":{level:"easy", eat:[200,1,10,8], keep:9},
   "potato-early":{level:"easy", eat:[1000,1,6,9], keep:0}, "potato-second":{level:"easy", eat:[1000,1,8,9], keep:0}, "potato-main":{level:"easy", eat:[1000,1,30,9], keep:6},
   "onions-sets":{level:"easy", eat:[250,2,52,12], keep:9}, "onions-seed":{level:"try", eat:[250,2,52,12], keep:9}, "garlic":{level:"easy", eat:[30,2,52,2.5], keep:10}, "shallots":{level:"easy", eat:[100,1,30,6], keep:9},
   "bean-broad":{level:"easy", eat:[200,1,8,1.5], keep:0}, "bean-runner":{level:"easy", eat:[250,1,12,3], keep:0}, "bean-bush":{level:"easy", eat:[200,1,10,1.5], keep:0, succ:6, sowings:2}, "bean-climbing":{level:"easy", eat:[200,1,10,2], keep:0},
@@ -225,12 +242,17 @@ const FOLLOWS = {"potato-early":["leeks","lettuce","beetroot"], "potato-second":
 const TIMING = {"lettuce":"Dowding finds spring and early-summer sowings do best; late-summer sowings are prone to mildew.", "spinach":"Spring sowings bolt in summer. A late-August sowing gives leaves through autumn and winter (Dowding).", "fennel":"A late-July sowing makes better bulbs than spring sowings, which tend to bolt (Dowding).", "peas":"Spring sowings crop best; summer sowings tend to mildew (Dowding).", "bean-broad":"Best sown in spring, or in late autumn to overwinter.", "spring-onion":"Spring sowings do best (Dowding).", "chicory":"Sow in late summer for autumn and winter leaves.", "rocket":"Late-summer sowings last longest; spring ones flower fast."};
 CROPS.forEach(c => { const g = GUIDE[c.id] || {level:"try", eat:[200,1,10,2], keep:0}; c.level = g.level; c.eat = g.eat; c.keep = g.keep; if(g.succ){ c.succ = g.succ; c.sowings = g.sowings; } else if(c.succ){ c.sowings = 3; } c.follows = FOLLOWS[c.id] || []; c.timing = TIMING[c.id] || ""; });
 const LEVELS = [["easy", "Staples & easy to grow", "Start here. Reliable crops that forgive a few mistakes."], ["try", "Worth a try", "A bit more care: steady watering, thinning, or a pest to watch for."], ["skill", "For when you’re confident", "Need warmth, a long season, lots of space or netting against pests."]];
-const FAMILIES = {potatoes:"Potatoes", legumes:"Peas & beans", brassicas:"Cabbage family", roots:"Roots", alliums:"Onion family", solanaceae:"Tomato family", cucurbits:"Squash family", salads:"Salads & leaves", herbs:"Herbs", flowers:"Cut flowers", other:"Other"};
+const FAMILIES = {potatoes:"Potatoes", legumes:"Peas & beans", brassicas:"Cabbage family", roots:"Roots", alliums:"Onion family", solanaceae:"Tomato family", cucurbits:"Squash family", salads:"Salads & leaves", herbs:"Herbs", flowers:"Cut flowers", fruit:"Fruit", other:"Other"};
 const POPULAR = ["lettuce","radish","beetroot","carrots","bean-bush","bean-runner","peas","courgettes","tomatoes","potato-early","onions-sets","garlic","kale","spinach","leeks","chard"];
 /* How each crop is eaten. [harvest style, what one portion looks like (for two people), weeks of fresh eating, ways to make it last [label, extra months]]
    Harvest style: "pick" = picked little and often over weeks; "bulk" = harvested in one go and stored; "ground" = stays in the ground and is lifted as needed, often into winter.
    Portions and storage follow the 2026 "How much food" sheet where it covers the crop. */
 const FOOD = {
+  "strawberries":["pick", "a bowlful, about 15 berries", 5, [["Freeze or make jam", 6]]],
+  "raspberries":["pick", "a punnet", 8, [["Freeze", 9]]],
+  "blueberries":["pick", "a handful", 8, [["Freeze", 9]]],
+  "gooseberries":["pick", "a bowlful", 5, [["Freeze or make jam", 9]]],
+  "rhubarb":["pick", "2–3 stalks", 10, [["Chop and freeze", 9]]],
   "aubergine":["pick", "1 large fruit", 10, [["Roast and freeze", 12]]],
   "basil":["pick", "a handful of leaves", 12, [["Make pesto and freeze", 6]]],
   "bean-bush":["pick", "a big handful, about 30 pods", 8, [["Blanch and freeze", 8]]],
@@ -320,7 +342,7 @@ const VALUE = ["tomatoes","bean-climbing","bean-runner","bean-bush","courgettes"
 const KIDS = ["radish","peas","fl-sunflower","potato-early","squash-winter","bean-runner","carrots","courgettes","tomatoes","fl-calendula","bean-broad"];
 const WILDLIFE = ["fl-calendula","fl-cornflower","fl-cosmos","fl-scabious","fl-sunflower","fl-ammi","fl-zinnia","bean-broad","bean-runner","fl-nigella"];
 /* the crop chooser's groups, by what things are (difficulty is shown on each crop instead) */
-const TYPES = [["salads", "Salads & leaves"], ["roots", "Roots"], ["legumes", "Peas & beans"], ["brassicas", "Cabbage family"], ["alliums", "Onions, leeks & garlic"], ["potatoes", "Potatoes"], ["cucurbits", "Courgettes, squash & cucumbers"], ["solanaceae", "Tomatoes, peppers & aubergines"], ["herbs", "Herbs"], ["other", "Other crops"], ["flowers", "Cut flowers"]];
+const TYPES = [["salads", "Salads & leaves"], ["roots", "Roots"], ["legumes", "Peas & beans"], ["brassicas", "Cabbage family"], ["alliums", "Onions, leeks & garlic"], ["potatoes", "Potatoes"], ["cucurbits", "Courgettes, squash & cucumbers"], ["solanaceae", "Tomatoes, peppers & aubergines"], ["herbs", "Herbs"], ["other", "Other crops"], ["fruit", "Fruit"], ["flowers", "Cut flowers"]];
 /* what to grow in each year of a new plot */
 const STAGES_PLOT = [
   [1, "Year 1: just taken it on", "Clear a few beds well rather than all of them badly. Grow easy staples in what you’ve cleared, and cover the rest with cardboard or sheeting so it’s ready next year."],
@@ -329,3 +351,38 @@ const STAGES_PLOT = [
 ];
 
 if(typeof module !== "undefined") module.exports = {CROPS, FAMILIES, POPULAR, LEVELS, FOOD, STAGES_PLOT};
+
+/* ---------- spacing, plants per m² and yield per m² ----------
+   From the owner's "Plant Spacings and Yield per sq m" sheet (Dec 2026): [spacing between plants in cm,
+   plants per m², kg per m²]. Ranges use the middle (cabbage 30–50 cm → 40, squash 100–200 cm → 150,
+   potatoes 5–7 a m² → 6). Crops the sheet doesn't cover keep their earlier figures. */
+const SPACING = {
+  "potato-early":[40,6,9], "potato-second":[40,6,9], "potato-main":[40,6,9], "carrots":[5,100,10], "swede":[20,15,10],
+  "beetroot":[10,50,6], "radish":[10,150,4], "turnips":[7.5,50,7.5], "celery":[30,8,5], "celeriac":[35,9,6], "fennel":[25,16,7],
+  "tomatoes":[60,3,15], "peppers":[40,6,2.5], "aubergine":[45,4,6], "cucumbers":[50,4,12], "courgettes":[100,1,6], "squash-summer":[100,1,6],
+  "squash-winter":[150,0.75,6], "sweetcorn":[35,9,3], "leeks":[20,25,9], "onions-seed":[15,35,12], "onions-sets":[15,35,12], "garlic":[15,30,2.5],
+  "spring-onion":[10,500,8], "cabbage-spring":[40,5,7], "cabbage-summer":[40,5,7], "cabbage-winter":[40,5,7], "napa":[35,8,8],
+  "cauliflower":[50,4,5], "cauliflower-winter":[50,4,5], "calabrese":[35,4,2], "sprouts":[40,5,5], "kale":[35,5,6], "pak-choi":[25,15,4],
+  "kohlrabi":[20,20,4.5], "peas":[10,350,6], "bean-climbing":[25,10,6], "bean-runner":[25,10,6], "bean-bush":[20,25,5], "bean-broad":[20,25,5],
+  "chard":[25,16,8], "lettuce":[10,100,7], "spinach":[10,100,4], "chicory":[25,16,5], "rocket":[10,100,3], "mustards":[15,100,3],
+  "strawberries":[25,16,1.5], "raspberries":[30,7,1], "blueberries":[100,1,3], "gooseberries":[100,1,4], "rhubarb":[60,2,8]
+};
+/* clumps: several plants sown together at each spot (multisown), so plants per m² is more than the spacing suggests */
+const CLUMPS = {"beetroot":"or clumps of 3–4 every 25 cm", "spring-onion":"in clumps", "peas":"in clumps"};
+/* storage in a word or three, for each way of making a crop last */
+const SHORT_USE = {"Roast and freeze":"Roast and freeze", "Make pesto and freeze":"Pesto, freeze", "Blanch and freeze":"Blanch and freeze", "Leave some in the ground into winter":"Leave in ground",
+  "Pickle in jars":"Pickle", "Make sauerkraut":"Sauerkraut", "Blanch and freeze the florets":"Blanch and freeze", "Leave in the ground into winter":"Leave in ground",
+  "Chop and freeze for cooking":"Chop and freeze", "Lift and store in a box of sand":"Box of sand", "Chop and freeze in oil":"Freeze in oil", "Blanch and freeze, or make chutney":"Freeze or chutney",
+  "Freeze or dry":"Freeze or dry", "Cure and hang somewhere dry":"Hang in garage", "Store somewhere cool":"Cool shed", "Chop and freeze":"Chop and freeze", "Store like potatoes":"Sack in garage",
+  "Make kimchi":"Kimchi", "Leave in the ground all winter":"Leave in ground", "Store in hessian sacks in the dark":"Sack in garage", "Store in a box of sand":"Box of sand", "Make pesto":"Pesto",
+  "Cure, then store somewhere cool and dark":"Cool, dark shelf", "Leave in the ground over winter":"Leave in ground", "Blanch and freeze the kernels":"Blanch and freeze", "Make sauce and freeze":"Sauce, freeze",
+  "Freeze or make jam":"Freeze or jam", "Freeze":"Freeze"};
+CROPS.forEach(c => {
+  const sp = SPACING[c.id];
+  if(sp){ c.sp = sp[0]; c.ppm = sp[1]; c.eat[3] = sp[2]; c.fromSheet = true; }
+  else c.ppm = Math.round(1e4 / (c.sp * (c.sp >= 25 ? c.sp : 30)) * 10) / 10;
+  /* the gap between rows: square spacing for big plants; closer crops sit closer in the row, so rows are wider apart */
+  c.row = Math.min(150, Math.max(c.sp, Math.round(1e4 / (c.ppm * c.sp) / 5) * 5));
+  c.clump = CLUMPS[c.id] || "";
+  (c.uses || []).forEach(u => { u[2] = SHORT_USE[u[0]] || u[0]; });
+});

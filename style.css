@@ -946,3 +946,36 @@ body.onboarding{padding-bottom:24px}
 #splash .hero-art .vine{animation-duration:.9s;animation-delay:calc(var(--d,0s) * .62)}
 .splash-skip{margin-top:18px;font-size:14px;color:var(--ink-3)}
 body.splashing{overflow:hidden}
+
+/* v21: fruit */
+:root{--fam-fruit:#E58FA8}.fam-fruit{background:var(--fam-fruit)}
+.plotmap .rl,.hero-art .rl,.pr-page .rl{stroke:rgba(40,30,20,.28);stroke-width:.012;stroke-dasharray:.04 .04}
+.pr-sch .rl{stroke-width:.01}
+.part.narrow{writing-mode:vertical-rl;transform:rotate(180deg);padding:6px 2px;min-width:26px}.part.narrow small{display:none}.part.narrow b{font-size:13px;white-space:nowrap}
+
+/* v21: how much to grow (howMuch()) */
+.howm{margin:2px 0 8px}
+.howm-q{margin:0 0 8px;line-height:1.4}
+.howm-eq{display:flex;flex-wrap:wrap;align-items:stretch;gap:4px;margin-bottom:8px}
+.howm-eq span{display:flex;flex-direction:column;justify-content:center;background:var(--sheet-2);border:1px solid var(--rule);border-radius:10px;padding:6px 10px;min-width:0;flex:1 1 auto}
+.howm-eq span b{font-size:18px;line-height:1.15;font-family:var(--f-display)}
+.howm-eq span small{font-size:12.5px;color:var(--ink-3);line-height:1.25}
+.howm-eq i{align-self:center;font-style:normal;color:var(--ink-3);font-size:18px}
+.howm-store{margin:0}
+.howm-store b{color:var(--leaf)}
+@media (max-width:520px){.howm-eq{display:grid;grid-template-columns:1fr 1fr}.howm-eq i{display:none}}
+
+/* v22: printing that fits any printer: pages sit inside half-inch margins (@page, set in prFit()), so a browser that
+   ignores @page or adds its own margins still gets one sheet per page; the opening picture leads the cover */
+.pr-pages{--pph:270mm;--ppw:184mm}.pr-pages.pr-letter{--pph:252mm;--ppw:190mm}
+.pr-art{margin:1mm 0 0}
+.pr-art .hero-art{width:100%;max-width:none;max-height:62mm;margin:0}
+.pr-page .hero-art .an,.pr-page .hero-art .lab,.pr-page .hero-art .vine{animation:none !important}
+.pr-cover h1{font-size:34pt;margin-top:0}
+.pr-cover .pr-fig-big{max-height:84mm}
+@media print{
+  html,body.printview{margin:0 !important;padding:0 !important;background:#fff !important}
+  body.printview .wrap{max-width:none !important;padding:0 !important}
+  body.printview .pr-page{width:auto !important;max-width:var(--ppw);height:var(--pph) !important;padding:0 !important;margin:0 auto !important;box-shadow:none !important;border-radius:0 !important;overflow:hidden}
+  body.printview .pr-page *{animation:none !important;transition:none !important}
+}

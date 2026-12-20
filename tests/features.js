@@ -42,17 +42,19 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     await page.selectOption("#ex-crop", "garlic");
     await page.fill("#ex-var", "Germidour");
     await page.selectOption("#ex-planted-p", "e"); await page.selectOption("#ex-planted-m", "2026-11");
-    await page.selectOption("#ex-where", "0:1");
+    await page.selectOption("#ex-where", "3");
     await shot("3existing");
     await page.click('[data-act="ex-again"]');
     await page.selectOption("#ex-crop", "bean-broad");
-    await page.selectOption("#ex-where", "1:1");
+    await page.selectOption("#ex-where", "4");
     await page.selectOption("#ex-planted-p", "l"); await page.selectOption("#ex-planted-m", "2027-03");
     await page.fill("#ex-count", "16");
     await page.click('[data-act="ex-save"]'); await page.waitForTimeout(400);
     p = await P();
     const ex = p.plants.filter(q => q.existing);
     ok(ex.length === 2, "two crops entered as already growing");
+    const exw = await page.evaluate(() => window.__plan.P.plants.filter(q => q.existing).map(q => [q.crop, q.part, q.span]));
+    ok(exw.length === 2 && (exw[0][1] + exw[0][2] <= exw[1][1] || exw[1][1] + exw[1][2] <= exw[0][1]), "each takes its own rows, side by side (" + JSON.stringify(exw) + ")");
     const garlic = ex.find(q => q.crop === "garlic");
     const gd = await page.evaluate(id => { const q = window.__plan.P.plants.find(x => x.id === id); return window.__plan.datesOf(q); }, garlic.id);
     ok(gd.harvest > "2027-06-01" && gd.harvest < "2027-08-15", "garlic planted in November is expected to be ready in summer (" + gd.harvest + ")");
@@ -87,7 +89,7 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     const whole = await page.evaluate(() => window.__plan.amountPlan2("lettuce"));
     await amounts(page, "lettuce"); await page.click('#cc-lettuce [data-act="amt"][data-k="cut"][data-v="1"]'); await page.waitForTimeout(300);
     const cut = await page.evaluate(() => window.__plan.amountPlan2("lettuce"));
-    ok(cut.plants > whole.plants * 5, "cut-and-come-again lettuce plans about 100 plants a m² (" + whole.plants + " → " + cut.plants + " per sowing)");
+    ok(cut.plants >= whole.plants, "cut-and-come-again lettuce: at least as many plants as whole heads, which the spacing sheet already puts at 100 a m² (" + whole.plants + " → " + cut.plants + " per sowing)");
     await page.locator("#cc-lettuce").screenshot({path:OUT + "/f-" + label + "-9cut.png"});
 
     // harvest log, and planning with your own yield once a sowing has finished

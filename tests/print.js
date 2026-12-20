@@ -27,10 +27,33 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
       await p.emulateMedia({media:"print"}); await p.pdf({path:OUT + "/plan.pdf", preferCSSPageSize:true, printBackground:true}); await p.emulateMedia({media:"screen"});
       const n = +/Pages:\s+(\d+)/.exec(execFileSync("pdfinfo", [OUT + "/plan.pdf"]).toString())[1];
       ok(n === 15, "the PDF has 15 pages (" + n + ")");
+      // printed the way a browser does by default: its own paper size and half-inch margins, ignoring the page's own settings
+      for(const [fmt, opts] of [["A4", {format:"A4"}], ["A4, small margins", {format:"A4", margin:{top:"6mm", bottom:"6mm", left:"6mm", right:"6mm"}}]]){
+        await p.emulateMedia({media:"print"}); await p.pdf(Object.assign({path:OUT + "/plan-browser.pdf", printBackground:true, margin:{top:"12.7mm", bottom:"12.7mm", left:"12.7mm", right:"12.7mm"}}, opts)); await p.emulateMedia({media:"screen"});
+        const k = +/Pages:\s+(\d+)/.exec(execFileSync("pdfinfo", [OUT + "/plan-browser.pdf"]).toString())[1];
+        ok(k === 15, "with the browser's own page set-up (" + fmt + ") it's still one sheet a page (" + k + ")");
+      }
+      await p.emulateMedia({media:"print"});
+      const spill = await p.$$eval(".pr-page", l => l.map((pg, i) => { const r = pg.getBoundingClientRect(); return [...pg.querySelectorAll(".pr-foot, .pr-cal, .pr-write, .pr-list li")].some(e => e.getBoundingClientRect().bottom > r.bottom + 1) ? i + 1 : 0; }).filter(Boolean));
+      ok(!spill.length, "in print, nothing runs past the bottom of a page " + JSON.stringify(spill));
+      ok(await p.$eval(".pr-cover .hero-art", e => !!e), "the cover leads with the opening picture");
+      await p.emulateMedia({media:"screen"});
+      for(const [what, n] of [["month", 1], ["year", 1]]){
+        await p.click('[data-act="pr-what"][data-v="' + what + '"]'); await p.waitForTimeout(300);
+        await p.emulateMedia({media:"print"}); await p.pdf({path:OUT + "/plan-" + what + ".pdf", preferCSSPageSize:true, printBackground:true}); await p.emulateMedia({media:"screen"});
+        const k = +/Pages:\s+(\d+)/.exec(execFileSync("pdfinfo", [OUT + "/plan-" + what + ".pdf"]).toString())[1];
+        ok(k === n, "print just " + (what === "month" ? "this month" : "the year at a glance") + ": " + n + " page (" + k + ")");
+      }
+      await p.click('[data-act="pr-what"][data-v="plan"]'); await p.waitForTimeout(300);
       await p.click('[data-act="pr-paper"][data-v="letter"]'); await p.waitForTimeout(300);
       await p.emulateMedia({media:"print"}); await p.pdf({path:OUT + "/plan-letter.pdf", preferCSSPageSize:true, printBackground:true}); await p.emulateMedia({media:"screen"});
       const info = execFileSync("pdfinfo", [OUT + "/plan-letter.pdf"]).toString();
       ok(/612 x 792/.test(info) && /Pages:\s+15/.test(info), "US Letter works too");
+      await p.emulateMedia({media:"print"}); await p.pdf({path:OUT + "/plan-letter2.pdf", format:"Letter", printBackground:true, margin:{top:"12.7mm", bottom:"12.7mm", left:"12.7mm", right:"12.7mm"}}); await p.emulateMedia({media:"screen"});
+      ok(/Pages:\s+15/.test(execFileSync("pdfinfo", [OUT + "/plan-letter2.pdf"]).toString()), "US Letter with the browser's own set-up: still 15 sheets");
+      await p.click('[data-act="back"]'); await p.waitForTimeout(300);
+      await p.click('.nav [data-view="garden"]'); await p.waitForTimeout(300); await p.click('.hero [data-act="print-go"]'); await p.waitForTimeout(400);
+      ok(await p.$$eval(".pr-page", l => l.length) === 1 && await p.isVisible('[data-act="pr-what"][data-v="month"][aria-pressed="true"]'), "My plot's Print button opens the print page on this month");
       await p.click('[data-act="back"]'); await p.waitForTimeout(300);
       ok(await p.evaluate(() => !document.getElementById("pr-page")), "leaving takes the page size away again");
     }
