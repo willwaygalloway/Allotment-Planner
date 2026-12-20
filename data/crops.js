@@ -386,3 +386,16 @@ CROPS.forEach(c => {
   c.clump = CLUMPS[c.id] || "";
   (c.uses || []).forEach(u => { u[2] = SHORT_USE[u[0]] || u[0]; });
 });
+
+/* ---------- good pairs: grown together, or one straight after the other (offered at the end of the first visit) ----------
+   [id, name, "together" | "after", crops, what happens and when] */
+const COMBOS = [
+  ["spuds-leeks", "Early potatoes, then leeks", "after", ["potato-early", "leeks"], "Plant potatoes in March and lift them in June or July; leeks sown in April go straight into the same ground and stand all winter."],
+  ["broad-kale", "Broad beans, then kale", "after", ["bean-broad", "kale"], "Broad beans sown in February or March are finished by early July; kale planted after them crops from autumn into spring."],
+  ["peas-beet", "Early peas, then beetroot", "after", ["peas", "beetroot"], "Peas sown in March finish in July; a July sowing of beetroot gives roots for autumn and winter."],
+  ["garlic-salad", "Garlic, then autumn leaves", "after", ["garlic", "mustards"], "Garlic planted in autumn comes out in July; sow mustards and mizuna in its place for leaves until winter."],
+  ["sisters", "Three sisters", "together", ["sweetcorn", "bean-climbing", "squash-winter"], "All go out in late May: beans climb the corn, squash covers the ground. Beans from July, corn in August, squash in October to store."],
+  ["onion-carrot", "Onions with carrots", "together", ["onions-sets", "carrots"], "In alternate rows: the onion smell is said to put off carrot fly. Onions come out in August; carrots run on into winter."],
+  ["tom-basil", "Tomatoes with basil", "together", ["tomatoes", "basil"], "Both love warmth: basil tucks in at the foot of the tomatoes, and you pick both from July."],
+  ["salad", "A salad bed all summer", "together", ["lettuce", "radish", "rocket"], "Sow a little every few weeks from March to August for salad from May to October."]
+];

@@ -62,6 +62,26 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     ok(await p.isVisible("#about") && /vibe coding/.test(await p.textContent("#about")), "About opens the guide's About card");
     await ctx.close();
   }
+  /* the first visit shows what each answer does, crops as amounts, and good pairs */
+  { const ctx = await b.newContext(devices["Pixel 7"]); const p = await ctx.newPage(); p.on("pageerror", e => errs.push("ob: " + e.message));
+    await p.goto("http://localhost:8766/"); await p.waitForTimeout(300);
+    await onboard(p, {stopAtCrops:true, beds:4});
+    await p.goto("about:blank"); }
+  { const ctx = await b.newContext(devices["Pixel 7"]); const p = await ctx.newPage(); p.on("pageerror", e => errs.push("ob: " + e.message));
+    await p.goto("http://localhost:8766/"); await p.waitForTimeout(300);
+    await p.click('[data-act="ob-next"]'); await p.click('[data-act="ob-exp"][data-v="some"]'); await p.waitForTimeout(200); await p.click('[data-act="ob-region"][data-v="midlands"]'); await p.waitForTimeout(200);
+    await p.click('[data-act="ob-next"]'); await p.waitForTimeout(150); await p.click('[data-act="ob-size"][data-v="0"]'); await p.waitForTimeout(200); await p.click('[data-act="ob-ready"][data-v="5"]'); await p.waitForTimeout(250);
+    ok(await p.isVisible(".ob-panel") && /beds needed/.test(await p.textContent(".ob-panel")), "the goals page shows the plan so far: crops, food, space at the busiest time, beds needed");
+    await p.click('[data-act="ob-aim"][data-a="store"]'); await p.waitForTimeout(200);
+    ok(/Your last answer: Adds .*(Onions|Potatoes)/.test(await p.textContent(".ob-change")), "choosing an answer says what it changed (" + (await p.textContent(".ob-change")).slice(0, 80) + "…)");
+    await p.click('[data-act="ob-next"]'); await p.waitForTimeout(200); await p.click('[data-act="ob-time"][data-v="some"]'); await p.waitForTimeout(250); await p.click('[data-act="ob-people"][data-v="2"]'); await p.waitForTimeout(400);
+    ok(await p.$$eval(".ob-tiles .ob-amt", l => l.length && l.every(x => /^For 2, \d+ months? · /.test(x.textContent))), "each suggested crop says how much: For 2, N months · how to keep it");
+    const peak = await p.evaluate(() => { const n = document.querySelector(".ob-stats span:nth-child(3) b").textContent; return parseFloat(n); });
+    ok(peak <= 6 * 2.16, "the suggestions fit the beds you have at the busiest time (" + peak + " m²)");
+    const before = await p.$$eval('.ob-tiles .tile[aria-pressed="true"]', l => l.length);
+    await p.click('[data-act="ob-combo"][data-c="spuds-leeks"]'); await p.waitForTimeout(300);
+    ok(await p.isVisible('[data-act="ob-combo"][data-c="spuds-leeks"][aria-pressed="true"]') && /Leeks/.test(await p.textContent(".ob-panel")), "a good pair (early potatoes, then leeks) adds both crops");
+    await ctx.close(); }
   console.log("errors", JSON.stringify(errs));
   await b.close();
 })();

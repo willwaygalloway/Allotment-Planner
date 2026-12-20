@@ -490,6 +490,12 @@ function viewCrops(){
 }
 /* the crop chooser: easy crops first, the rest tucked away in year 1 */
 const LEVEL_TAG = {easy:"easy", try:"a bit more care", skill:"for confident growers"};
+/* a crop as an amount, from its default: "Onions for 2, 9 months · Hang in garage" */
+function amountWords(c){
+  if(c.flower) return "10 plants for cutting, " + monthSpan(c.huw.har);
+  const a = defaultAmount(c), m = Math.max(1, Math.round(weeksOf(c, a) / 4.33)), use = a.use > 0 ? c.uses[a.use - 1] : null;
+  return "For " + (P.people || 2) + ", " + plural(m, "month") + " · " + (use ? use[2] : "eat fresh");
+}
 function cropTile(c, why){
   const sub = why || (c.flower ? "flowers " + monthSpan(c.huw.har) : {pick:"pick over weeks", bulk:"harvest and store", ground:"lift as needed"}[c.style]) + (c.succ ? " · sow every few weeks" : "");
   return '<button class="tile" data-act="want-toggle" data-crop="' + c.id + '" data-q="' + esc((c.name + " " + (FAMILIES[c.fam] || "")).toLowerCase()) + '" aria-pressed="' + !!ED.picks[c.id] + '"><span class="dot fam-' + c.fam + '"></span><span>' + esc(c.name) + '<small class="muted" style="display:block;font-weight:400">' + esc(sub) + "</small>" + (c.level && LEVEL_TAG[c.level] && c.level !== "easy" ? '<small class="lvl lvl-' + c.level + '">' + LEVEL_TAG[c.level] + "</small>" : "") + "</span></button>";
@@ -1630,6 +1636,7 @@ function suggestions(){
     const x = best.x; out.push(x); x.c.huw.har.forEach(m => months.add(m)); fams[x.c.fam] = (fams[x.c.fam] || 0) + 1;
     if(A.includes("balance") && x.c.huw.har.some(m => [4, 5].includes(m)) && !x.why.length) x.why.push("picks in the hungry gap");
   }
+  if(view === "start" && W && W.ob){ const have = obBedArea() * 0.95; while(out.length > 4 && obStats(out.map(x => x.c.id)).peak > have) out.pop(); }
   return out.map(x => ({c:x.c, why:reasonFor(x.c, A)}));
 }
 
@@ -1656,7 +1663,8 @@ function viewStart(){
   const o = W.ob, st = OB_STEPS[o.step], total = OB_STEPS.length - 2;
   const top = o.step > 0 && st !== "done" ? '<div class="ob-top"><button class="back-link" data-act="ob-back">← Back</button><div class="ob-dots" aria-label="Step ' + o.step + " of " + total + '">' + Array.from({length:total}, (_, i) => '<i class="' + (i < o.step ? "on" : "") + '"></i>').join("") + "</div></div>" : "";
   const skip = '<button class="btn ghost ob-skip" data-act="ob-skip">Skip</button>';
-  const page = (q, why, body, foot) => '<section class="ob">' + top + "<h1>" + q + "</h1>" + (why ? '<p class="ob-why">' + why + "</p>" : "") + '<div class="ob-body">' + body + "</div>" + (foot ? '<div class="ob-foot">' + foot + "</div>" : "") + "</section>";
+  const panel = ["aims", "time", "people", "crops"].includes(st) ? obPanel() : "";
+  const page = (q, why, body, foot) => '<section class="ob">' + top + "<h1>" + q + "</h1>" + (why ? '<p class="ob-why">' + why + "</p>" : "") + panel + '<div class="ob-body">' + body + "</div>" + (foot ? '<div class="ob-foot">' + foot + "</div>" : "") + "</section>";
   if(st === "hello") return '<section class="ob ob-hello">' + PLOT_ART + "<h1>Plan your plot, week by week</h1><p class=\"ob-lead\">Tell it what you like to eat and how much space you have. It works out what to grow, where it goes, and when to sow, plant and pick.</p>" +
     '<div class="ob-foot"><button class="btn primary big" data-act="ob-next">Get started</button><button class="btn big" data-act="example">See an example plan</button></div>' +
     '<p class="small muted ob-more">It takes about two minutes, and you can change everything later. <button class="linkish" data-act="ob-skipall">Skip the questions</button> · <button class="linkish" data-act="start-guide">How it works</button> · <button class="linkish" data-act="file-open">Open a plan file</button></p></section>';
@@ -1672,7 +1680,7 @@ function viewStart(){
   if(st === "people") return page("How many people are you growing for?", "It sets the portions.", '<div class="ob-people">' + [1, 2, 3, 4, 5, 6].map(n => '<button class="ob-num" data-act="ob-people" data-v="' + n + '" aria-pressed="' + (o.people === n) + '">' + n + (n === 6 ? "+" : "") + "</button>").join("") + "</div>", skip);
   if(st === "crops"){
     const sug = suggestions(), extra = (o.picks || []).filter(id => !sug.some(x => x.c.id === id) && CROP[id]);
-    return page("Here’s what we’d suggest", "Ticked to start you off. Untick any you don’t fancy.", '<div class="tiles ob-tiles">' + sug.map(x => obTile(x.c, x.why)).join("") + extra.map(id => obTile(CROP[id], "you added this")).join("") + '</div><button class="btn ob-more-crops" data-act="ob-allcrops">+ See all the crops</button>',
+    return page("Here’s what we’d suggest", "Ticked to start you off, sized to fit your beds. Each one says how much it gives you. Untick any you don’t fancy, or add a pair below.", '<div class="tiles ob-tiles">' + sug.map(x => obTile(x.c, x.why)).join("") + extra.map(id => obTile(CROP[id], "you added this")).join("") + '</div>' + obCombos() + '<button class="btn ob-more-crops" data-act="ob-allcrops">+ See all the crops</button>',
       '<span class="small muted">' + plural(o.picks.length, "crop") + ' chosen</span><button class="btn primary big" data-act="ob-make"' + (o.picks.length ? "" : " disabled") + ">Make my plan</button>");
   }
   /* done */
@@ -1682,7 +1690,35 @@ function viewStart(){
     '<p class="ob-why">Your first to-do list, <b>Getting started</b> on This week, walks you through the rest whenever suits: your plot map, bed sizes, what’s growing now, seed trays and your seed order.</p>' +
     '<div class="ob-foot"><button class="btn primary big" data-act="tour">Show me around</button><button class="btn big" data-act="ob-finish">Take me to my plan</button></div></section>';
 }
-function obTile(c, why){ return '<button class="tile" data-act="ob-crop" data-crop="' + c.id + '" aria-pressed="' + W.ob.picks.includes(c.id) + '"><span class="dot fam-' + c.fam + '"></span><span>' + esc(c.name) + '<small class="muted" style="display:block;font-weight:400">' + esc(why) + "</small></span></button>"; }
+function obTile(c, why){ return '<button class="tile" data-act="ob-crop" data-crop="' + c.id + '" aria-pressed="' + W.ob.picks.includes(c.id) + '"><span class="dot fam-' + c.fam + '"></span><span>' + esc(c.name) + '<small class="ob-amt">' + esc(amountWords(c)) + '</small><small class="muted" style="display:block;font-weight:400">' + esc(why) + "</small></span></button>"; }
+/* what a set of crops comes to: kilos, and the space at the busiest month (crops overlap through the year) */
+function obStats(ids){
+  const y = P.year, need = Array(12).fill(0); let kg = 0;
+  ids.forEach(id => { const c = CROP[id]; if(!c || c.gm) return; const a = defaultAmount(c), r = amountPlan(c, a); kg += r.kg || 0;
+    sowingsFor(newPlant(id), r.sowings || 1).forEach(q => { const d = datesOf(q); for(let m = 0; m < 12; m++){ const mid = y + "-" + pad(m + 1) + "-15"; if(d.in <= mid && mid < d.clear) need[m] += r.each; } }); });
+  const peak = Math.max.apply(null, need), pm = need.indexOf(peak);
+  return {kg, peak, pm, ids:ids.slice()};
+}
+const obBedArea = () => { const o = W.ob, z = SIZES[o.size || 0]; return (o.n || 6) * z[1] * z[2]; };
+/* the panel on the later first-visit pages: the plan so far, and what the last answer changed */
+function obPanel(){
+  const o = W.ob, st = OB_STEPS[o.step], ids = st === "crops" ? o.picks || [] : suggestions().map(x => x.c.id), s = obStats(ids), have = obBedArea(), per = have / (o.n || 6);
+  const prev = o.snap; let change = "";
+  if(prev && prev.key !== ids.join()){ const add = ids.filter(id => !prev.ids.includes(id)).map(id => CROP[id].name), gone = prev.ids.filter(id => !ids.includes(id)).map(id => CROP[id].name), dm = r1(s.peak - prev.peak);
+    change = (add.length ? "Adds " + add.slice(0, 4).join(", ") + (add.length > 4 ? " and " + (add.length - 4) + " more" : "") : "") + (gone.length ? (add.length ? "; drops " : "Drops ") + gone.slice(0, 4).join(", ") + (gone.length > 4 ? " and " + (gone.length - 4) + " more" : "") : "") + (dm ? " · " + (dm > 0 ? "+" : "") + dm + " m² at the busiest time" : "") + (Math.round(s.kg - prev.kg) ? " · " + (s.kg > prev.kg ? "+" : "") + Math.round(s.kg - prev.kg) + " kg of food" : ""); }
+  if(change) o.change = change; o.snap = {key:ids.join(), ids:ids.slice(), peak:s.peak, kg:s.kg};
+  const beds = Math.ceil(s.peak / per - 0.05);
+  return '<aside class="ob-panel" aria-live="polite"><p class="ob-panel-h">Your plan so far</p>' +
+    '<div class="ob-stats"><span><b>' + ids.length + "</b>crops</span><span><b>" + Math.round(s.kg) + " kg</b>of food a year</span><span><b>" + r1(s.peak) + " m²</b>at the busiest time" + (s.peak ? " (" + MON[s.pm] + ")" : "") + "</span><span><b>" + (beds <= (o.n || 6) ? beds + " of " + (o.n || 6) : beds) + "</b>beds needed" + (beds > (o.n || 6) ? ": more than you have" : "") + "</span></div>" +
+    (o.change ? '<p class="ob-change"><b>Your last answer:</b> ' + esc(o.change) + "</p>" : "") +
+    (ids.length ? '<p class="ob-crops small">' + ids.slice(0, 14).map(id => '<span><i class="dot fam-' + CROP[id].fam + '"></i>' + esc(CROP[id].name) + "</span>").join("") + (ids.length > 14 ? "<span>+" + (ids.length - 14) + " more</span>" : "") + "</p>" : "") + "</aside>";
+}
+/* pairs that grow well together or one after the other */
+function obCombos(){
+  const o = W.ob, has = id => o.picks.includes(id);
+  return '<h2 class="ob-sub">Good pairs</h2><p class="small muted" style="margin:-4px 0 10px">Crops that grow well together, or one straight after the other in the same space. Tap to add or remove the pair.</p><div class="combo-list">' +
+    COMBOS.filter(x => x[3].every(id => CROP[id])).map(x => { const on = x[3].every(has); return '<button class="combo" data-act="ob-combo" data-c="' + x[0] + '" aria-pressed="' + on + '"><span class="combo-h"><b>' + esc(x[1]) + '</b><small>' + (x[2] === "after" ? "one after the other" : "together") + "</small></span><span class=\"combo-dots\">" + x[3].map(id => '<i class="dot fam-' + CROP[id].fam + '"></i>').join("") + '</span><span class="small">' + esc(x[4]) + "</span></button>"; }).join("") + "</div>";
+}
 function obMake(){
   const o = W.ob; quickBedsFrom(o);
   o.picks.forEach(id => ensureWant(id)); if(P.beds.length) fillAll();
@@ -2086,7 +2122,8 @@ document.addEventListener("click", e => {
     "ob-n": () => { W.ob.n = clamp(W.ob.n + +el.dataset.d, 1, 48); $("#ob-n").textContent = W.ob.n; },
     "ob-size": () => { W.ob.size = +el.dataset.v; el.setAttribute("aria-pressed", "true"); setTimeout(obNext, 120); },
     "ob-ready": () => { W.ob.prep = +el.dataset.v; el.setAttribute("aria-pressed", "true"); setTimeout(obNext, 120); },
-    "ob-aim": () => { const l = W.ob.aims, a = el.dataset.a, i = l.indexOf(a); if(i >= 0) l.splice(i, 1); else l.push(a); el.setAttribute("aria-pressed", i < 0); setGoal({aims:l.slice()}); const nb = $('.ob-foot [data-act="ob-next"]'); if(nb) nb.textContent = l.length ? "Next" : "Skip"; },
+    "ob-aim": () => { const l = W.ob.aims, a = el.dataset.a, i = l.indexOf(a); if(i >= 0) l.splice(i, 1); else l.push(a); el.setAttribute("aria-pressed", i < 0); setGoal({aims:l.slice()}); const nb = $('.ob-foot [data-act="ob-next"]'); if(nb) nb.textContent = l.length ? "Next" : "Skip"; const pn = $(".ob-panel"); if(pn) pn.outerHTML = obPanel(); },
+    "ob-combo": () => { const x = COMBOS.find(y => y[0] === el.dataset.c), l = W.ob.picks, all = x[3].every(id => l.includes(id)); x[3].forEach(id => { const i = l.indexOf(id); if(all && i >= 0) l.splice(i, 1); else if(!all && i < 0) l.push(id); }); render(); },
     "ob-time": () => { setGoal({time:el.dataset.v}); el.setAttribute("aria-pressed", "true"); setTimeout(obNext, 120); },
     "ob-people": () => { W.ob.people = +el.dataset.v; P.people = W.ob.people; setGoal({people:W.ob.people}); el.setAttribute("aria-pressed", "true"); W.ob.picks = null; setTimeout(() => { W.ob.picks = suggestions().map(x => x.c.id); obNext(); }, 120); },
     "ob-crop": () => { const l = W.ob.picks, id = el.dataset.crop, i = l.indexOf(id); if(i >= 0) l.splice(i, 1); else l.push(id); render(); },
