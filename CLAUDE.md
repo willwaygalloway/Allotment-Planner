@@ -138,4 +138,5 @@ node tests/site.js                     # the own-address Worker (redirects, secu
 7. **Rows, spacing sheet, four-stage readiness with covers, fruit, and printing that fits printers: live 20 Dec 2026.**
 8. **Space first, varieties, year strip, Next week, free weeks, AI note: live 20 Dec 2026.** The owner is filling in the words spreadsheet.
 9. **First visit: the plan so far, amounts on crops, good pairs: live 20 Dec 2026.**
-10. **The owner's own crops:** they may give their list of crops, sowing dates and real tray numbers. Enter these through the app (or their plan file), never into the code or these notes, then report tray clashes and when cells free up.
+10. **Each bed in depth (bed page), whole/half/quarter shares, reload bar: live 20 Dec 2026.**
+11. **The owner's own crops:** they may give their list of crops, sowing dates and real tray numbers. Enter these through the app (or their plan file), never into the code or these notes, then report tray clashes and when cells free up.
