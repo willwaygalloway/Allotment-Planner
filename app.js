@@ -1207,6 +1207,17 @@ function monthCard(){
     '<p class="small mc-grow">' + (grow.length ? grow.map(id => '<span><i class="dot fam-' + CROP[id].fam + '"></i>' + esc(CROP[id].name) + "</span>").join("") : '<span class="muted">Nothing in the ground this month.</span>') + "</p>" +
     '<button class="btn small" data-act="pm-open" data-d="' + d + '">Open ' + MONTH[ms[i].m] + " in My plot</button></div>";
 }
+/* each time the planner opens (once set up): the growing bed, quicker, then it fades to This week.
+   Tap or any key skips it. Not for links (#guide, #sync…), reduced motion, or test browsers unless window.__splash. */
+function splash(){
+  if(!P.setupDone || view !== "todo" || location.hash || calm() || (navigator.webdriver && !window.__splash)) return;
+  const el = document.createElement("div"); el.id = "splash"; el.setAttribute("aria-hidden", "true");
+  el.innerHTML = PLOT_ART + '<p class="splash-skip">Tap to skip</p>';
+  document.body.appendChild(el); document.body.classList.add("splashing");
+  let gone = false; const end = () => { if(gone) return; gone = true; el.classList.add("out"); document.body.classList.remove("splashing"); document.removeEventListener("keydown", end); setTimeout(() => el.remove(), 550); };
+  el.addEventListener("click", end); document.addEventListener("keydown", end);
+  setTimeout(end, 3300);
+}
 function viewCalendar(){
   const y = P.year, ps = P.plants.slice().sort((a, b) => datesOf(a).sow < datesOf(b).sow ? -1 : 1);
   const hIdx = s => { const d = parse(s); if(d.getFullYear() < y) return -1; if(d.getFullYear() > y) return 24; return d.getMonth() * 2 + (d.getDate() > 15 ? 1 : 0); };
@@ -1238,6 +1249,7 @@ function viewPlan(){
       row("Seed trays & pots", TRAY_KEYS.filter(t => capOf(t)).map(t => capOf(t) + " " + (t === "pot7" ? "pots" : TRAYS[t].short)).join(", ") || "None yet", btn("nav", "Trays", ' data-view="trays"')) +
       row("Weekly reminder", (P.tick || {}).remind ? "Added to your phone’s calendar" : "Not set up", btn("remind", (P.tick || {}).remind ? "Change" : "Set up")) +
       row("The whole year", "A calendar of every sowing, to print", btn("nav", "Calendar", ' data-view="cal"')) +
+      row("Finding your way", "A quick tour of the four tabs and the extras", btn("tour", "Take the tour")) +
       row("On paper", "Your plan as a printed planner, or a PDF: a page for each month", btn("nav", "Print my plan", ' data-view="print"') + btn("pod", "Printed and posted")) +
     "</div>" +
     (P.hideSteps && nextSteps().some(x => !x[3]) ? '<p class="small" style="margin:-4px 0 14px"><button class="linkish" data-act="steps-show">Show the Getting started list again</button></p>' : "") +
@@ -1597,7 +1609,7 @@ function viewHelp(){
     '<div class="seg" style="margin-bottom:14px"><button data-act="help-tab" data-t="quick" aria-pressed="' + (helpTab === "quick") + '">Quick start</button><button data-act="help-tab" data-t="full" aria-pressed="' + (helpTab === "full") + '">Full guide</button></div>' +
     (helpTab === "quick" ? '<div class="card"><ol class="guide-steps">' + G.quick.map(x => "<li><b>" + x[0] + "</b><p>" + x[1] + "</p></li>").join("") + "</ol></div>"
       : '<div class="guide-full">' + G.full.map((x, i) => '<details class="card guide-sec"' + (i === 0 ? " open" : "") + "><summary><h3>" + x[0] + "</h3></summary>" + x[1] + "</details>").join("") + "</div>") +
-    (P.setupDone ? "" : '<div class="card"><p style="margin-bottom:10px">Ready to try it?</p><button class="btn primary" data-act="start">Start planning</button></div>') +
+    (P.setupDone ? '<div class="card"><p style="margin-bottom:10px">Want a quick look round? The tour shows what each tab is for, then the extras in My plan.</p><button class="btn primary" data-act="tour">Take the tour</button></div>' : '<div class="card"><p style="margin-bottom:10px">Ready to try it?</p><button class="btn primary" data-act="start">Start planning</button></div>') +
     (FB_URL ? '<div class="card"><h3>Tell us what you think</h3><p class="small" style="margin:4px 0 10px">Something not working, or an idea for the planner? Every message is read.</p><div class="row"><button class="btn" data-act="feedback" data-k="bug">Report a problem</button><button class="btn" data-act="feedback" data-k="idea">Suggest a feature</button></div>' + kofiLine() + "</div>" : KOFI ? '<div class="card">' + kofiLine() + "</div>" : "");
 }
 function example(){
@@ -2120,6 +2132,7 @@ document.addEventListener("keydown", e => { if(e.key === "Escape" && $("#sheet")
   else if(/[#&]owner=([A-Za-z0-9_-]{20,})/.test(location.hash)){ const k = /[#&]owner=([A-Za-z0-9_-]{20,})/.exec(location.hash)[1]; history.replaceState(null, "", location.pathname + location.search); await claimOwner(k); if(!P.setupDone) startOnboarding(); }
   else if(/[#&]guide\b/.test(location.hash)){ view = "help"; render(); }
   else if(!P.setupDone) startOnboarding();
+  else splash();
   if(view !== "start") try{ history.replaceState(navState(), ""); }catch(e){}
   setLook(getLook());
   if(ownerKey){ loadInbox().then(() => { if(!$("#sheet") && (view === "todo" || view === "more")) render(); }); }

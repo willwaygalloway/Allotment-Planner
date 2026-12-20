@@ -122,6 +122,30 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     const own = await page.evaluate(() => [window.__plan.P.lf, window.__plan.P.ff, window.__plan.P.zone]);
     ok(own[0] === "2027-03-15" && own[1] === "2027-11-25" && own[2] == null, "or type your own frost dates (" + own.join(", ") + ")");
     await ctx.close(); }
+  // each later visit: the growing bed plays (tap skips it), then This week; and the tour can be taken again
+  { const {onboard} = require("./helpers.js");
+    for(const [label, opts] of [["phone", devices["Pixel 7"]], ["desk", {viewport:{width:1200, height:900}}]]){
+      const ctx = await b.newContext(opts); await ctx.addInitScript(() => { window.__splash = true; }); const p = await ctx.newPage(); p.on("pageerror", e => errs.push(e.message));
+      await p.goto("http://localhost:8766/"); await p.waitForTimeout(300);
+      ok(!(await p.locator("#splash").count()), label + ": no splash on the very first visit (the landing page has the picture)");
+      await onboard(p, {}); await p.reload(); await p.waitForTimeout(200);
+      ok(await p.isVisible("#splash .hero-art"), label + ": opening the planner again plays the growing bed");
+      await p.waitForTimeout(3900);
+      ok(!(await p.locator("#splash").count()) && /Week of/.test(await p.textContent(".hero h1")), label + ": then it fades to This week");
+      await p.reload(); await p.waitForTimeout(400); await p.mouse.click(60, 300); await p.waitForTimeout(700);
+      ok(!(await p.locator("#splash").count()), label + ": a tap skips it");
+      await p.goto("about:blank"); await p.goto("http://localhost:8766/#guide"); await p.waitForTimeout(300);
+      ok(!(await p.locator("#splash").count()), label + ": not when opening a link such as the guide");
+      await p.click('#main [data-act="tour"]'); await p.waitForTimeout(400);
+      ok(await p.isVisible(".tour") && /This week/.test(await p.textContent(".tour h3")), label + ": the guide can start the tour again");
+      await p.click('[data-act="tour-end"]'); await p.click('.nav [data-view="plan"]'); await p.waitForTimeout(300);
+      await p.click('.plan-sum [data-act="tour"]'); await p.waitForTimeout(400);
+      ok(await p.isVisible(".tour"), label + ": so can My plan › Take the tour");
+      await ctx.close();
+      const c2 = await b.newContext(Object.assign({}, opts, {reducedMotion:"reduce"})); await c2.addInitScript(() => { window.__splash = true; }); const q = await c2.newPage();
+      await q.goto("http://localhost:8766/"); await onboard(q, {}); await q.reload(); await q.waitForTimeout(200);
+      ok(!(await q.locator("#splash").count()), label + ": no splash for people who've asked for less motion"); await c2.close();
+    } }
   console.log("errors", JSON.stringify(errs));
   await b.close();
 })();

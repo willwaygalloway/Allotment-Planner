@@ -936,3 +936,13 @@ body.onboarding{padding-bottom:24px}
 @keyframes ha-pop{from{transform:scale(0)}70%{transform:scale(1.2)}}
 @keyframes ha-label{from{transform:translateY(-190px);opacity:0}25%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.hero-art .an,.hero-art .lab,.hero-art .vine{animation:none}}
+
+/* v20: the opening splash (splash()): the growing bed at about 0.6 times the delays, then a fade to This week */
+#splash{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:var(--paper);transition:opacity .5s ease,visibility .5s;cursor:pointer}
+#splash.out{opacity:0;visibility:hidden}
+#splash .hero-art{width:min(92vw,580px);max-width:none;margin:0}
+#splash .hero-art .an{animation-duration:.5s;animation-delay:calc(var(--d,0s) * .62)}
+#splash .hero-art .lab{animation-delay:calc(var(--d,0s) * .62)}
+#splash .hero-art .vine{animation-duration:.9s;animation-delay:calc(var(--d,0s) * .62)}
+.splash-skip{margin-top:18px;font-size:14px;color:var(--ink-3)}
+body.splashing{overflow:hidden}
