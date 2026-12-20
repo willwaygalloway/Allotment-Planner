@@ -134,5 +134,5 @@ node tests/site.js                     # the own-address Worker (redirects, secu
 6. **Printed plan (live 20 Dec 2026).** Ideas from the owner: print-on-demand (a printed, bound planner made from someone's plan) as a way to fund the site.
 7. **Rows, spacing sheet, four-stage readiness with covers, fruit, and printing that fits printers: live 20 Dec 2026.**
 8. **Space first, varieties, year strip, Next week, free weeks, AI note: live 20 Dec 2026.** The owner is filling in the words spreadsheet.
-9. **First visit: the plan so far, amounts on crops, good pairs (Dec 2026): on the branch and trial, waiting for the owner's OK.**
+9. **First visit: the plan so far, amounts on crops, good pairs: live 20 Dec 2026.**
 10. **The owner's own crops:** they may give their list of crops, sowing dates and real tray numbers. Enter these through the app (or their plan file), never into the code or these notes, then report tray clashes and when cells free up.
