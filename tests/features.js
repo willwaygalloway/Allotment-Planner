@@ -130,8 +130,9 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     const box = await page.locator('#plotmap [data-mi="b:' + bed.id + '"]').boundingBox();
     if(label === "phone"){
       await page.locator('#plotmap [data-mi="b:' + bed.id + '"]').tap(); await page.waitForTimeout(300);
-      ok(await page.isVisible(".map-panel"), "tapping a bed on a phone selects it");
+      ok(/Bed /.test(await page.textContent("h1")), "tapping a bed on a phone opens the bed");
       const after = (await P()).beds[1]; ok(after.x === before[0] && after.y === before[1], "tapping doesn't move it");
+      await page.click('[data-act="back"]'); await page.waitForTimeout(400);
     } else {
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2, {steps:5}); await page.mouse.up(); await page.waitForTimeout(300);
       const after = (await P()).beds[1]; ok(after.x !== before[0], "dragging with a mouse still moves a bed");
