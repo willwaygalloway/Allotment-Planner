@@ -49,6 +49,10 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     /* readiness: four stages and covers */
     await p.click('.bed .prep-chip >> nth=0'); await p.waitForTimeout(300);
     ok(await p.$$eval(".prep-steps li", l => l.length) === 4, "readiness has four stages");
+    await p.evaluate(() => { window.__sheetNode = document.querySelector("#sheet .sheet"); });
+    await p.click('[data-act="prep-set"][data-i="3"]'); await p.waitForTimeout(300);
+    ok(await p.evaluate(() => document.querySelector("#sheet .sheet") === window.__sheetNode && /Getting it ready/.test(document.querySelector(".prep-steps li.cur").textContent)), "picking a stage updates the pop-up where it is, without it popping up again");
+    await p.click('[data-act="prep-set"][data-i="5"]'); await p.waitForTimeout(300);
     const tomBed = await p.evaluate(() => { const q = window.__plan.P.plants.find(x => x.crop === "tomatoes" && x.bed); return q && q.bed; });
     await p.click('#sheet .sheet-h [data-act="close"]'); await p.waitForTimeout(200);
     if(tomBed){
