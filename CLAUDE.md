@@ -83,6 +83,7 @@ A free, static allotment planner at **https://allotmentplan.com** (since 20 Dec 
 | `vendor/qrcode.js` | QR code generator (MIT) for pairing devices |
 | `full/` | The older "advanced" single-file planner. Kept for reference; it has its own plan storage |
 | `tests/` | Playwright checks (see below) |
+| `PROJECT-LOG.md` | The project's purpose and a log of every change, with what was learnt |
 
 ## Privacy (checked Dec 2026)
 
@@ -91,6 +92,9 @@ A free, static allotment planner at **https://allotmentplan.com** (since 20 Dec 
 - Dec 2026: with the owner's go-ahead, history was rewritten so the owner's commits use their GitHub no-reply address. Never commit with a personal email. GitHub may still serve the old commits to anyone who has their exact ids until GitHub Support purges them.
 
 ## Rules to keep
+
+- **Keep the project log.** After every piece of work (built, put live, or a decision made), add an entry to `PROJECT-LOG.md` under today's date: **Asked**, **Done**, **Live?** and, when there's something worth remembering about how the work went, **Learnt**. It's public: no names, emails or account details.
+- **The project's purpose** (in `PROJECT-LOG.md`): a free planner that helps anyone use their growing space well all season, funded by donations, aiming to partner with a seed company, charity, council or growers' association for social good. Weigh new ideas against it. The owner's private project plan (a Word file with the roadmap) is kept outside this repository.
 
 - **The site is public.** Never put the owner's personal plan, beds, name, email or account details into the code or these notes (`full/` has `STARTER = null` for this reason).
 - **Real Seeds content:** only use variety names, seed counts, organic flags and tags, with links back to their pages. No descriptions, photos or prices.

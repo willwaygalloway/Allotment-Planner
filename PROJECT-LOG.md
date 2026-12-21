@@ -1,0 +1,113 @@
+# Project log
+
+A running record of every change to Allotment Plan: what was asked for, what was done, whether it went live, and what we learnt. It's here so the owner can look back on how the project was run and do the next one better.
+
+This file is public, like the rest of the project, so it holds no names, emails, account details or anyone's own plan.
+
+**How entries are written.** One entry per piece of work, newest at the bottom, under the date it happened:
+- **Asked:** the request, in a line.
+- **Done:** what changed, in plain words.
+- **Live?** Trial only, or live on allotmentplan.com (and when).
+- **Learnt:** anything about the process worth remembering (optional).
+
+Entries before 21 December 2026 were written afterwards, from the project history and our conversations. Conversations before 15 December weren't available, so those entries come from the project history alone.
+
+---
+
+## Purpose (written 21 December 2026)
+
+It started as a better way to plan one allotment than the 2026 spreadsheet: a planner with the dependencies built in (crops in beds from sowing and transplanting through to harvest) that could be adjusted as the season went on, so that space and time were used efficiently. As the project grew it became a shareable, public website. The aim now is a **free resource**, with costs covered by donations, possibly working with a seed company, charity, local government or growers' association for social good.
+
+---
+
+## November 2026
+
+### 21 Nov: the first version
+- **Asked:** turn the spreadsheet approach into a website.
+- **Done:** a simple planner, plus an older "advanced" one (`full/`). The crop guide was built from Huw Richards' sowing list and the Real Seeds calendar. A weekly job refreshes Real Seeds variety names.
+- **Live?** Yes, on GitHub Pages.
+
+### 23 Nov: beds and amounts
+- **Done:** sections and beds, an easy-first crop picker, how much to grow, sowing little and often, and a printable calendar.
+- **Live?** Yes.
+
+## December 2026
+
+### 9–10 Dec: running the plot
+- **Done:**
+  - bed readiness
+  - seed tray capacity
+  - regular jobs
+  - the plot map to scale
+  - the Crops tab planner
+  - sun
+  - harvest-aware jobs
+- **Live?** Yes.
+
+### 12 Dec: two devices
+- **Done:** sync between devices with a private code, on the owner's Cloudflare account.
+- **Live?** Yes; switched on 15 Dec.
+
+### 15 Dec: notes, tests and looks
+- **Asked:** review and improve the look.
+- **Done:** handover notes and automatic tests, then three looks to choose from, and page transitions.
+- **Live?** Yes.
+- **Learnt:** the first restyle looked "exactly the same" to the owner. Showing several options side by side worked better.
+
+### 15 Dec: phone map, Planted beds, seed order
+- **Asked:** a map that works on a touch screen; modules and greenhouse sowing so crops are ready when space frees; reading a seed order; standard portions; flagging crops to sow more than once; entering crops already in the ground.
+- **Done:** all of that, plus "Gaps to fill". Four of six suggested next ideas were then built: cut-and-come-again salads, a harvest log, weekly calendar reminders and green manures. A trial copy was set up for testing before going live.
+- **Live?** Yes, same day.
+- **Learnt:** two suggested ideas, crop rotation warnings and seed stock across years, were never picked up again. Suggestions that aren't chosen straight away need writing down somewhere.
+
+### 17 Dec: flowers, own crops, guide, privacy, feedback
+- **Asked:** "other" crops from a seed packet; cut flowers; a privacy check before sharing; a quick start and a longer guide; a way for testers to send feedback.
+- **Done:** all of these. The owner's email was removed from the project history (with their go-ahead). A feedback form now sends messages to a private inbox.
+- **Live?** Yes.
+- **Learnt:** the privacy check found personal details in the public notes and history. Checking for that before making a project public saves work.
+
+### 18 Dec: goals, dates, running late; a developer's feedback
+- **Asked:** opening questions about what people want from their plot; later, a developer friend's written feedback.
+- **Done:**
+  - goal-based suggestions
+  - early/mid/late dates
+  - running late, with fixes
+  - now and planned maps, and a Map options menu
+  - from the feedback: user stories, the first visit as one question per page, a working back button, four tabs with My plan, and showing less until it's needed
+- **Live?** The goals work went live the same day. The feedback work went to the trial first.
+- **Learnt:** outside feedback reshaped the whole first visit, and the user stories made choices easier. Plan tester rounds rather than waiting for them.
+
+### 19 Dec: polish, a new address, printing
+- **Asked:** growing zones abroad, tidier crop cards, Skip buttons, a fixed map switch, clearer settings, a Getting started list, regular jobs off by default; then Ko-fi, the new domain, Print my plan, "printed and posted", the plot month by month, and a better opening picture.
+- **Done:** all of it. allotmentplan.com went live through Cloudflare, and the old address forwards each browser's plan.
+- **Live?** Yes, through the day.
+- **Learnt:**
+  - Domain changes and browser caching confused things twice (the Wix page, an old copy). The site now tells browsers to check for updates on every visit.
+  - Screenshots from the owner's screen made the Wix and Cloudflare steps easy to guide.
+
+### 20 Dec: rows, space first, the first visit, the bed page
+- **Asked:**
+  - rows from the owner's spacing sheet
+  - how much to grow in plain words
+  - simpler readiness with covers
+  - fruit and better printing
+  - planning in square metres before beds
+  - several varieties per crop
+  - where you are in the year, and free weeks
+  - the owner's own voice in the wording
+  - a fix for a pop-up that slid up again
+  - a better first visit
+  - a proper page for each bed
+- **Done:** all of it. Words spreadsheet sent to the owner.
+- **Live?** Yes, in five releases.
+- **Learnt:**
+  - "undefined" on the beds came from an old copy of the app left open in a tab and fed newer data by sync. The app now shows a reload bar when that happens.
+  - Where the spacing sheet's figures came from wasn't asked when they were used. Check sources before building on data.
+
+## 21 December 2026
+
+### Review and project plan
+- **Asked:** look back over the whole project; find gaps, limits, sources to clarify and lost jobs; plan the next phase (video, testing and promotion, features, affiliate links, a resilience game); write it up as a printable Word project plan with a visual path; state the project's purpose; keep a log of every change from now on.
+- **Done:** a review and a project plan in Word, with a roadmap diagram showing five tracks, five phases, job sizes and what's mission critical. It's kept privately, not in this public project. This log was started, with the history so far.
+- **Live?** Nothing changed on the site.
+- **Learnt:** the project grew from a personal tool into a public resource without a written purpose. Writing one down now gives a way to judge new ideas.
