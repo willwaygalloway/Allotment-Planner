@@ -111,3 +111,8 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
 - **Done:** a review and a project plan in Word, with a roadmap diagram showing five tracks, five phases, job sizes and what's mission critical. It's kept privately, not in this public project. This log was started, with the history so far.
 - **Live?** Nothing changed on the site.
 - **Learnt:** the project grew from a personal tool into a public resource without a written purpose. Writing one down now gives a way to judge new ideas.
+
+### The log goes on main
+- **Asked:** put the project log on the main project.
+- **Done:** this log and the note telling future sessions to keep it are now on `main`. Nothing in the app changed.
+- **Live?** Yes; the file is public on GitHub.
