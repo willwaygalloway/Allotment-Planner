@@ -84,6 +84,7 @@ A free, static allotment planner at **https://allotmentplan.com** (since 20 Dec 
 | `full/` | The older "advanced" single-file planner. Kept for reference; it has its own plan storage |
 | `tests/` | Playwright checks (see below) |
 | `PROJECT-LOG.md` | The project's purpose and a log of every change, with what was learnt |
+| `BRAND.md` | House style: name, voice, colours (calendar: sow green, plant out blue, harvest orange), fonts, logo. Follow it for documents, printouts, posters and new screens |
 
 ## Privacy (checked Dec 2026)
 
@@ -99,6 +100,7 @@ A free, static allotment planner at **https://allotmentplan.com** (since 20 Dec 
 - **The site is public.** Never put the owner's personal plan, beds, name, email or account details into the code or these notes (`full/` has `STARTER = null` for this reason).
 - **Real Seeds content:** only use variety names, seed counts, organic flags and tags, with links back to their pages. No descriptions, photos or prices.
 - **Huw Richards' sowing list** came from course material. The owner has been told about this; don't copy more of it in. Decided 27 Dec 2026: the "Huw's one-bed example" (Settings › Start again) is to be replaced by the owner's own example plans; the sowing months taken from his list are still an open question (see `PROJECT-LOG.md`).
+- **House style:** anything made for Allotment Plan (documents, calendars, posters, new screens) follows `BRAND.md`.
 - **Plain, friendly UK English** in the interface. Aim it at a beginner on a new allotment.
 - **The layout must work at phone width.** Check desktop and phone screenshots after UI changes.
 - **No external scripts or fonts at runtime.** Everything is self-hosted. The own address and the trial send a content security policy (`site/headers.js`) that enforces this: scripts only from the site's own files (no inline `<script>` in `index.html`; `full/` is the exception), and the only other address the app may talk to is the sync service (`CONNECT`). If `SYNC_URL` changes, change `CONNECT` in `site/wrangler.jsonc` and the trial's too.

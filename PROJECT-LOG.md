@@ -129,3 +129,9 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
 - **Still open:** most crops' sowing and harvest months also come from his sowing list. That needs deciding separately: replace them with public sources, or ask permission later.
 - **Live?** Not yet. This is a job for a future session.
 
+### House style file
+- **Asked:** make sure new chats produce documents (starting with a sowing calendar) in the Allotment Plan style.
+- **Done:** wrote `BRAND.md`, taken from the app's own styles. It covers the name and voice, colours (with fixed meanings for calendars: sow green, plant out blue, harvest orange), fonts, the plant-label logo and layout habits. The handover notes point to it.
+- **Live?** On main. The site itself doesn't change.
+- **Learnt:** the sowing-calendar research couldn't reach the seed and RHS websites from this session, because they're blocked by its network settings. It moves to a fresh chat, where the sites can be allowed or the PDFs uploaded.
+
