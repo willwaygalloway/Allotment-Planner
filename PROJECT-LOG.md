@@ -116,3 +116,16 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
 - **Asked:** put the project log on the main project.
 - **Done:** this log and the note telling future sessions to keep it are now on `main`. Nothing in the app changed.
 - **Live?** Yes; the file is public on GitHub.
+
+## 27 December 2026
+
+### How to organise the work in Claude
+- **Asked:** whether to keep everything in one chat, split it into several, or use a Project in the Claude app.
+- **Decided:** no Project, because most of the work is building the website, and that happens in Claude Code. Each feature gets its own fresh Claude Code session, one at a time, because the app is mostly one file and parallel coding sessions would clash. Sessions catch up from CLAUDE.md and this log, and add to the log when they finish.
+- **Live?** Nothing changed on the site.
+
+### Huw Richards' example plan
+- **Decided:** no email to Huw Richards' team for now. The owner will replace the "Huw's one-bed example" with one or more example plans of their own.
+- **Still open:** most crops' sowing and harvest months also come from his sowing list. That needs deciding separately: replace them with public sources, or ask permission later.
+- **Live?** Not yet. This is a job for a future session.
+
