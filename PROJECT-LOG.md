@@ -158,3 +158,4 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
 - **Learnt:**
   - Comparing the beds before and after catches every way of changing them, and undone changes vanish by themselves. Noting each button press would have missed some.
   - The printed plan's test had stopped working before this change, because it set the clock in two ways at once. It now sets it once.
+  - Checked again on allotmentplan.com once live: 12 sets of tests pass there. They showed one browser error that isn't from this project: Cloudflare adds its own visitor-counting script to the page (its Web Analytics, switched on by itself when the address was added in December). The site's security policy blocks it, so it has never counted anyone. To be switched off in Cloudflare if the owner agrees.
