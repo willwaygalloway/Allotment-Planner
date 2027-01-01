@@ -19,10 +19,15 @@ const PEOPLE = [
       const P = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__plan.P)));
       const tag = who.label + "/" + dev + ": ";
       await page.goto("http://localhost:8766/"); await page.waitForTimeout(400);
-      await onboard(page, {exp:who.exp, aims:who.aims, time:who.time, people:who.people, stopAtCrops:true});
+      // goals are asked after the first visit now: My plan > What you want, then the crop chooser comes ready-ticked
+      await onboard(page, {people:who.people, crops:[], place:false});
+      await page.click('.nav [data-view="plan"]'); await page.waitForTimeout(400); await page.click('[data-act="goals-edit"]'); await page.waitForTimeout(300);
+      for(const a of who.aims) await page.click('[data-act="g-aim"][data-a="' + a + '"]');
+      await page.click('[data-act="g-step"][data-s="2"]'); await page.click('[data-act="g-exp"][data-v="' + who.exp + '"]'); await page.click('[data-act="g-time"][data-v="' + who.time + '"]'); await page.click('[data-act="g-people"][data-n="' + who.people + '"]'); await page.click('[data-act="g-done"]'); await page.waitForTimeout(400);
+      await page.click('.nav [data-view="crops"]'); await page.waitForTimeout(400); await page.click('[data-act="wants"] >> nth=0'); await page.waitForTimeout(300);
       let p = await P(); ok(p.goals && p.goals.aims.join() === who.aims.join() && p.people === who.people, tag + "answers saved");
-      const picked = await page.$$eval(".ob-tiles .tile[aria-pressed=true]", t => t.map(x => x.dataset.crop));
-      const whys = await page.$$eval(".ob-tiles .tile small.muted", t => t.map(x => x.textContent));
+      const picked = await page.$$eval(".sug .tile[aria-pressed=true]", t => t.map(x => x.dataset.crop));
+      const whys = await page.$$eval(".sug .tile small.muted", t => t.map(x => x.textContent));
       console.log("     suggested:", picked.join(", ")); console.log("     why:", whys.join(" / "));
       await shot("4chooser");
       const info = await page.evaluate(ids => ids.map(id => { const c = window.__plan.CROP[id]; return {id, fam:c.fam, level:c.level, keep:c.keep, uses:c.uses.length, flower:!!c.flower, har:c.huw.har}; }), picked);
@@ -36,16 +41,14 @@ const PEOPLE = [
         ok(picked.length <= 7, tag + "a short list for little time (" + picked.length + ")");
         ok(info.every(x => x.level !== "skill"), tag + "nothing tricky for a beginner");
         ok(picked.some(id => ["radish", "peas", "fl-sunflower", "potato-early"].includes(id)), tag + "includes something fun for children");
-        await page.click('[data-act="ob-allcrops"]'); await page.waitForTimeout(200);
         ok(await page.isVisible("details.hard >> nth=0"), tag + "trickier crops tucked away");
-        await page.click('[data-act="wants-done"]'); await page.waitForTimeout(200);
       }
       if(who.label === "store"){
         ok(info.filter(x => x.keep > 0 || x.uses > 0).length >= picked.length * 0.6, tag + "mostly crops that store or freeze");
         ok(whys.some(w => /stores/.test(w)) && whys.some(w => /dear to buy/.test(w)), tag + "each with its reason");
         console.log("     reasons:", whys.join(" / "));
       }
-      await page.click('[data-act="ob-make"]'); await page.waitForTimeout(400); await page.click('[data-act="ob-finish"]'); await page.waitForTimeout(400);
+      await page.click('[data-act="wants-done"]'); await page.waitForTimeout(400);
       await page.click('.nav [data-view="crops"]'); await page.waitForTimeout(400);
       p = await P(); ok(p.wants.length === picked.length, tag + "the suggestions become the plan");
       if(who.label === "most"){

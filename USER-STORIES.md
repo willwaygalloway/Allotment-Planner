@@ -6,7 +6,7 @@ Each story says which part of the app serves it.
 
 1. **As a first-timer with a new plot**, I want to see a sensible plan within a couple of minutes,
    so that I don't give up before I start.
-   *The first visit: a landing page, one question per screen, starter crops ready-ticked, "Your plan's ready", a short tour.*
+   *The first visit: swipe crops or answer four short questions, then "Your plan's started" with something to do this week.*
 
 2. **As a weekly visitor**, I want to see this week's jobs straight away,
    so that I can get on with them at the plot.
@@ -44,4 +44,9 @@ Each story says which part of the app serves it.
     so that it gets better.
     *"Send feedback or an idea" at the foot of every page.*
 
-Still to come: **as a balcony grower**, I want to plan pots instead of beds, so that the app works for my space.
+11. **As an experienced grower**, I want to put in my own beds, trays and crop list without beginner questions,
+    so that I can get straight to planning.
+    *"Grown for years? Set it up your way" on the opening page, or an empty plan.*
+
+Partly done: **as a balcony grower**, I want to plan pots instead of beds, so that the app works for my space.
+*"A couple of large pots or growbags" in the first visit; fuller pot planning is still to come.*

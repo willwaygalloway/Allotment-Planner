@@ -143,3 +143,9 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
 - **Done:** walked through the current first visit at phone size, wrote a design (`docs/superpowers/specs/2027-01-01-first-visit-design.md`) and made a private clickable mock-up of all three routes. Nothing in the app changed.
 - **Live?** No. Waiting for the owner's OK on the design.
 - **Learnt:** measuring the pages on a phone-sized screen showed the problem quickly: nine question pages, some two to four screens tall.
+
+### The new first visit, built
+- **Asked:** three changes to the design, then build it on the trial: twice the seed trays in each greenhouse; assume everyone has a windowsill ("only a windowsill"); and an option smaller than one or two raised beds (a couple of large pots or growbags).
+- **Done:** the opening page now offers swiping crops first, answering four short questions first, or "Set it up your way" on one page (or an empty plan). Follow-up questions appear only when needed, each question has a tip, and the end page gives something to do this week in any month. Pots make two small growing spaces with the amounts cut to fit. Goals, experience and time moved to Getting started. The "plan so far" panel has gone; Good pairs stays, after the last crop card.
+- **Live?** Trial only. Waiting for the owner to try it on a real phone.
+- **Learnt:** a clickable mock-up before building got three useful corrections while they were still cheap to make.

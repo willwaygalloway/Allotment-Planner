@@ -20,19 +20,13 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     await shot("2guide-full");
     await page.click('[data-act="start"]'); await page.waitForTimeout(300);
     await shot("3welcome");
-    // the first visit: eight 8 x 4 ft beds in the Midlands, then the full list of crops
-    await onboard(page, {beds:8, size:1, stopAtCrops:true});
-    await page.click('[data-act="ob-allcrops"]'); await page.waitForTimeout(200);
-    ok(await page.isVisible("#sheet >> text=Cut flowers"), "cut flowers are a group in the crop chooser");
-    const on = await page.$$eval('#sheet .tile[aria-pressed="true"]', t => t.map(x => x.dataset.crop));
-    for(const id of on) await page.click('#sheet .tile[data-crop="' + id + '"]');
-    for(const id of ["lettuce", "beetroot", "fl-sweetpea", "fl-cosmos"]) await page.click('#sheet .tile[data-crop="' + id + '"]');
-    await page.click('[data-act="wants-done"]'); await page.waitForTimeout(300);
+    // eight 8 x 4 ft beds in the Midlands, with flowers among the veg
+    await onboard(page, {beds:8, size:1, place:false, crops:["lettuce", "beetroot", "fl-sweetpea", "fl-cosmos"]});
     await shot("4quick");
-    await page.click('[data-act="ob-make"]'); await page.waitForTimeout(400);
     let p = await P();
     ok(p.beds.length === 8 && p.beds.every(x => x.len === 2.4) && p.sections.length === 2, "the first visit made 8 beds of 8 × 4 ft in two sections");
-    await page.click('[data-act="ob-finish"]'); await page.waitForTimeout(300); await page.click('.nav [data-view="crops"]'); await page.waitForTimeout(300);
+    await page.click('.nav [data-view="crops"]'); await page.waitForTimeout(300);
+    await page.click('[data-act="wants"]'); await page.waitForTimeout(300); ok(await page.isVisible("#sheet >> text=Cut flowers"), "cut flowers are a group in the crop chooser"); await page.click('[data-act="wants-done"]'); await page.waitForTimeout(300);
     p = await P();
     ok(p.plants.length && p.plants.every(q => !q.bed) && await page.isVisible(".space-chart"), "a new plan starts in square metres: a month-by-month space chart, nothing in beds yet");
     await page.click('.space-top [data-act="fill"]'); await page.waitForTimeout(400);

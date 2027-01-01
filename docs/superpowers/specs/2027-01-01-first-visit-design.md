@@ -1,6 +1,6 @@
 # A new first visit
 
-Status: waiting for the owner's OK. Nothing here is built in the app yet; there's a throwaway clickable mock-up.
+Status: approved by the owner on 1 January 2027, with three changes (marked **owner** below). To be built and put on the trial copy, not the live site.
 
 ## Why
 
@@ -13,7 +13,7 @@ The first visit isn't working well, above all on phones. Measured at 390 × 664:
 - Experienced growers can set up their own way, without beginner questions.
 - Tips beside questions, and follow-up questions only where the answer calls for one.
 
-**Not goals:** pots and balconies; new looks; changes to the planner after set-up, except using the new greenhouse answer.
+**Not goals:** full pots-and-balcony planning (only a simple pots option here); new looks; changes to the planner after set-up, except using the new greenhouse answer.
 
 **It fails if** swiping is the only way to do anything, if a swipe fights the phone's own Back gesture, or if the questions grow back to nine.
 
@@ -36,8 +36,8 @@ The first visit isn't working well, above all on phones. Measured at 390 × 664:
 | Question | Follow-up |
 |---|---|
 | Roughly where do you grow? | Outside the UK: which growing zone? |
-| How much room have you got? (two doors, a parking space, half a tennis court, a whole one) | Half or full plot: how much of it this year? |
-| Anywhere under cover to start seeds? | Greenhouse: how many people could stand inside? Windowsill: how many? |
+| How much room have you got? (**owner:** a couple of large pots or growbags; then two doors, a parking space, half a tennis court, a whole one) | Half or full plot: how much of it this year? |
+| Besides a windowsill, anywhere else to start seeds? (**owner:** everyone is assumed to have a windowsill, so the first answer is "Only a windowsill") | Greenhouse: how many people could stand inside? Only a windowsill: how many? |
 | How many people are you growing for? | none |
 
 Follow-ups show "You said: …" and don't add a step to the progress bar.
@@ -57,8 +57,9 @@ Follow-ups show "You said: …" and don't add a step to the progress bar.
 
 ## Calls made, for the owner to check
 
-- Plot sizes: 2 beds of 6 × 4 ft; 4 of 6 × 4 ft; a half plot gives 5, 10 or 21 beds of 10 × 4 ft; a full plot 9, 17 or 35 of 12 × 4 ft.
-- Trays that fit: greenhouse 4, 8, 12 or 20; windowsill 2, 4 or 8; cold frame 3. These are estimates.
+- Plot sizes: 2 growbags of 1 × 0.4 m, with amounts cut down to fit; 2 beds of 6 × 4 ft; 4 of 6 × 4 ft; a half plot gives 5, 10 or 21 beds of 10 × 4 ft; a full plot 9, 17 or 35 of 12 × 4 ft.
+- Trays that fit: greenhouse 8, 16, 24 or 40 (**owner:** doubled); windowsill 2, 4 or 8; cold frame 6, windowsill included. These are estimates.
+- "Good pairs" stays, folded away at the end of the crop cards.
 - "Plan so far" panel: dropped from the question cards, replaced by the end page.
 
 ## Testing
