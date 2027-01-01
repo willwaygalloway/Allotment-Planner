@@ -217,19 +217,19 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
 - **Live?** Yes, on `main`, with the owner's OK.
 - **Learnt:** a date rule that looks right in one place can be backwards in another. The guide's dates come from west Wales, where this rule changes nothing, so it only showed in the Highlands and Cornwall. Check both ends of the country.
 
-### 1 Jan: weeks you're away, and which page opens first (trial)
+### 1 Jan: weeks you're away, and which page opens first
 - **Asked:** add the two settings suggested last time: weeks you're away, and which page opens first.
 - **Done:**
   - Weeks you're away: pick them from This week or Settings. The planner moves sowing and planting to weeks you're here, but only when you tap Move, and never into a clash or a frost. Seedlings already sown wait in their modules until you're back.
   - The week before a trip, This week lists what to pick and what needs watering. Weeks away also show on the year chart, the calendar, the printed months and the weekly reminder.
   - Which page opens first: This week, My plot, Crops or My plan, chosen on each device.
-- **Live?** On the trial. Waiting for the owner's OK to go live.
+- **Live?** Trial first, then live later the same day, with the owner's OK.
 - **Learnt:** 180 made-up trips, in three areas at four times of year, showed what a few hand-picked ones wouldn't: every holiday of up to three weeks could be planned round, and only six-week trips left a job stuck.
 
-### 1 Jan: weeks you have more time (trial)
+### 1 Jan: weeks you have more time
 - **Asked:** a way to say which weeks you have more time available.
 - **Done:**
   - This half existed, as "Pick weeks when you've time to spare" under the year on This week. It's now called "Weeks you have more time", and is in Settings as well, beside Weeks you're away. It says how many sowings could move before you tap Move.
   - Gathering sowings into a week is more careful: no frost risk and no overfilled seed trays (it only looked for clashes in the beds before), and crops sown little and often stay spread out.
-- **Live?** On the trial, with the two settings above. Waiting for the owner's OK to go live.
+- **Live?** Trial first, then live the same day with the two settings above, with the owner's OK.
 - **Learnt:** if the owner asks for something that's already there, it's hidden or badly named. Fix that as well as answering.

@@ -176,5 +176,5 @@ node tests/site.js                     # the own-address Worker (redirects, secu
 10. **Each bed in depth (bed page), whole/half/quarter shares, reload bar: live 20 Dec 2026.**
 11. **My plot on phones (tiles, Walk the plot, to scale on a computer): live 1 Jan 2027.** Design in `docs/superpowers/specs/`. The trial has syncing off, so the phone-to-computer prompt can't be seen there, only live (or in `tests/phonesync.js`).
 12. **New first visit (swipe crops, short questions, or set it up your way): live 1 Jan 2027.** Pots are only partly done: fuller planning for pots and balconies is still to come.
-13. **Starting any time of year, everyday lists, small phones, feet, more settings, autumn dates, and the visitor count: live 1 Jan 2027.** Weeks away, weeks with more time in Settings, and which page opens first: on the trial 1 Jan 2027, waiting for the owner's OK to go live.
+13. **Starting any time of year, everyday lists, small phones, feet, more settings, autumn dates, the visitor count, weeks away, weeks with more time in Settings, and which page opens first: live 1 Jan 2027.**
 14. **The owner's own crops:** they may give their list of crops, sowing dates and real tray numbers. Enter these through the app (or their plan file), never into the code or these notes, then report tray clashes and when cells free up.
