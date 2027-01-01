@@ -180,6 +180,7 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
 - **Learnt:**
   - A device can work out for itself whether this is its first visit this week or month. So the totals can show different visitors without giving anyone a number or storing anything about them.
   - The Cloudflare key used here can look at the account's analytics setting but not change it. One line in the program that serves the site did the same job.
+  - Checked on allotmentplan.com that evening by visiting as a robot, which the service answers but never counts. That tests the live count without adding to it.
 
 ### Ten made-up growers try the first visit
 - **Asked:** create ten people with different experience of technology and allotments, take them through the first visit, and suggest changes.
