@@ -158,6 +158,7 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
 - **Learnt:**
   - Comparing the beds before and after catches every way of changing them, and undone changes vanish by themselves. Noting each button press would have missed some.
   - The printed plan's test had stopped working before this change, because it set the clock in two ways at once. It now sets it once.
+  - Checked again on allotmentplan.com once live: 12 sets of tests pass there. They showed one browser error that isn't from this project: Cloudflare adds its own visitor-counting script to the page (its Web Analytics, switched on by itself when the address was added in December). The site's security policy blocks it, so it has never counted anyone.
 
 ### A new first visit: design and mock-up
 - **Asked:** the first visit isn't working well, especially on phones. Ideas other than a questionnaire, swiping, a route for experienced growers, tips, and follow-up questions (such as how many people fit in the greenhouse). Then: offer both starting with crops and starting with questions.
@@ -171,6 +172,14 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
 - **Live?** Yes, on `main`, later the same day with the owner's OK, joined with My plot on phones (which went live first). All 16 sets of tests pass on the joined version. Plans saved by the earlier version open unchanged. Checked again on allotmentplan.com on a simulated phone and computer: the only browser error is Cloudflare's visitor-counting script, which the site's security policy blocks.
 - **Learnt:** a clickable mock-up before building got three useful corrections while they were still cheap to make.
 - **Learnt:** two pieces of work share one trial address, so putting one up replaces the other (it happened within three minutes). The trial now has this and "My plot on phones" together, from a one-off combined copy. Check what's on the trial before deploying, and combine rather than replace.
+
+### Counting visitors
+- **Asked:** switch off Cloudflare's visitor counting, and add our own count in the most appropriate place.
+- **Done:** the live site now tells Cloudflare to leave its pages alone, so its script is gone. Our own count is a daily tally that each phone or computer adds one to, once a day. It sits under the Feedback inbox on My plan, where only the owner sees it. A Privacy link at the foot of every page says what's counted and lets people say no.
+- **Live?** Cloudflare's script is gone from the live site. The new count is on the trial, waiting for the owner's OK.
+- **Learnt:**
+  - A device can work out for itself whether this is its first visit this week or month. So the totals can show different visitors without giving anyone a number or storing anything about them.
+  - The Cloudflare key used here can look at the account's analytics setting but not change it. One line in the program that serves the site did the same job.
 
 ### Ten made-up growers try the first visit
 - **Asked:** create ten people with different experience of technology and allotments, take them through the first visit, and suggest changes.

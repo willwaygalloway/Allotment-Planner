@@ -1694,7 +1694,7 @@ function viewPlan(){
       row("On paper", "Your plan as a printed planner, or a PDF: a page for each month", btn("nav", "Print my plan", ' data-view="print"') + btn("pod", "Printed and posted")) +
     "</div>" +
     (P.hideSteps && nextSteps().some(x => !x[3]) ? '<p class="small" style="margin:-4px 0 14px"><button class="linkish" data-act="steps-show">Show the Getting started list again</button></p>' : "") +
-    inboxCard() +
+    inboxCard() + visitsCard() +
     monthCard() +
     '<h2 class="set-h">Settings</h2>' +
     set("sync", "Use it on your phone and computer", "Keep the same plan on all your devices", syncOn() ? "On" : "Off", syncCard()) +
@@ -2306,7 +2306,7 @@ function viewHelp(){
     (helpTab === "quick" ? '<div class="card"><ol class="guide-steps">' + G.quick.map(x => "<li><b>" + x[0] + "</b><p>" + x[1] + "</p></li>").join("") + "</ol></div>"
       : '<div class="guide-full">' + G.full.map((x, i) => '<details class="card guide-sec"' + (i === 0 ? " open" : "") + "><summary><h3>" + x[0] + "</h3></summary>" + x[1] + "</details>").join("") + "</div>") +
     (P.setupDone ? '<div class="card"><p style="margin-bottom:10px">Want a quick look round? The tour shows what each tab is for, then the extras in My plan.</p><button class="btn primary" data-act="tour">Take the tour</button></div>' : '<div class="card"><p style="margin-bottom:10px">Ready to try it?</p><button class="btn primary" data-act="start">Start planning</button></div>') +
-    (WD("about") ? '<div class="card about-card" id="about"><h3>' + esc(WD("aboutTitle") || "About") + "</h3>" + WD("about") + "</div>" : "") +
+    (WD("about") ? '<div class="card about-card" id="about"><h3>' + esc(WD("aboutTitle") || "About") + "</h3>" + WD("about") + "</div>" : "") + privacyCard() +
     (FB_URL ? '<div class="card"><h3>Tell us what you think</h3><p class="small" style="margin:4px 0 10px">Something not working, or an idea for the planner? Every message is read.</p><div class="row"><button class="btn" data-act="feedback" data-k="bug">Report a problem</button><button class="btn" data-act="feedback" data-k="idea">Suggest a feature</button></div>' + kofiLine() + "</div>" : KOFI ? '<div class="card">' + kofiLine() + "</div>" : "");
 }
 function example(){
@@ -2447,10 +2447,11 @@ const kofiA = (cls, text) => KOFI ? '<a class="' + cls + ' kofi-a" href="' + esc
 const kofiLine = () => KOFI ? '<p class="small muted kofi-line">The planner is free, with no adverts. If it helps you, you can ' + kofiA("", "chip in towards the hosting on Ko-fi") + ".</p>" : "";
 const fbFoot = () => FB_URL || KOFI ? '<div class="fb-foot no-print">' + (FB_URL ? '<span>Trying out the planner?</span><button class="linkish" data-act="feedback">Send feedback or an idea</button>' : "") + (KOFI ? '<span class="kofi-foot">Free, with no adverts. ' + kofiA("", "Chip in towards the hosting") + "</span>" : "") + madeLine() + "</div>" : "";
 const WD = k => (window.WORDS || {})[k] || "";
-const madeLine = () => WD("made") ? '<span class="made-foot">' + esc(WD("made")) + ' <button class="linkish" data-act="about">About</button></span>' : "";
+const madeLine = () => WD("made") ? '<span class="made-foot">' + esc(WD("made")) + ' <button class="linkish" data-act="about">About</button> <button class="linkish" data-act="privacy">Privacy</button></span>' : "";
 /* the owner's inbox: only on devices opened once with the private owner link (address#owner=KEY) */
-async function ownerFetch(path, opts){ const r = await fetch(FB_URL + "/feedback" + (path || ""), Object.assign({}, opts || {}, {headers:Object.assign({"X-Owner-Key":ownerKey, "Content-Type":"application/json"}, (opts || {}).headers || {})})); if(r.status === 403) throw new Error("key"); if(!r.ok) throw new Error("net"); return r.json(); }
-async function loadInbox(){ if(!ownerKey || !FB_URL) return; try{ const j = await ownerFetch(""); INBOX = {items:j.items, at:Date.now()}; }catch(e){ INBOX = {items:(INBOX && INBOX.items) || [], err:e.message}; } }
+async function ownerFetch(path, opts, base){ const r = await fetch(FB_URL + (base || "/feedback") + (path || ""), Object.assign({}, opts || {}, {headers:Object.assign({"X-Owner-Key":ownerKey, "Content-Type":"application/json"}, (opts || {}).headers || {})})); if(r.status === 403) throw new Error("key"); if(!r.ok) throw new Error("net"); return r.json(); }
+async function loadInbox(){ if(!ownerKey || !FB_URL) return; try{ const j = await ownerFetch(""); INBOX = {items:j.items, at:Date.now()}; }catch(e){ INBOX = {items:(INBOX && INBOX.items) || [], err:e.message}; }
+  try{ VISITS = await ownerFetch("", {}, "/visits"); }catch(e){ if(!VISITS) VISITS = {err:e.message}; } }
 const newCount = () => INBOX ? INBOX.items.filter(x => !x.done && x.kind !== "print").length : 0;
 /* ---------- "Get it printed and posted": gauging interest in print on demand ----------
    Opening it records a press (kind "print", text POD_PRESS) so the owner can see how many want it; people can
@@ -2515,6 +2516,50 @@ function inboxSheet(){
     (pod.presses || pod.asks.length ? pod.html + '<h3 style="margin:14px 0 8px">Feedback</h3>' : "") + (items.length ? '<ul class="inbox">' + items.map(x => '<li class="' + (x.done ? "done" : "") + '"><div class="ib-h"><span class="kind ' + (x.kind === "bug" ? "harvest" : x.kind === "idea" ? "sow" : "routine") + '">' + esc(label(x.kind)) + '</span><span class="small muted">' + fmtLong(x.created.slice(0, 10)) + "</span></div><p class=\"ib-text\">" + esc(x.text) + "</p>" + (x.contact ? '<p class="small"><b>From:</b> ' + esc(x.contact) + "</p>" : "") + ctx(x.context || {}) +
       '<div class="row" style="margin-top:8px"><button class="btn small" data-act="ib-done" data-id="' + x.id + '" data-v="' + (x.done ? 0 : 1) + '">' + (x.done ? "Mark as new" : "Mark as dealt with") + '</button><button class="btn small ghost danger" data-act="ib-del" data-id="' + x.id + '">Delete</button></div></li>').join("") + "</ul>" : '<p class="muted">No feedback yet. Share the planner’s link and messages will appear here.</p>'),
     '<button class="btn" data-act="inbox-refresh">Check for new</button><span style="flex:1"></span><button class="btn primary" data-act="close">Done</button>', true);
+}
+/* ---------- visits: a daily tally, seen only by the owner ----------
+   Each device adds one to the day's total, once a day. It keeps the date it was last counted (SEEN), works
+   out for itself whether that makes this its first visit ever, this week or this month, and sends only that.
+   Not counted: the owner's devices, robots, test browsers, and anyone who has said no ("off", or a
+   browser set to ask sites not to track). */
+const SEEN = KEY + ":seen", HAD_PLAN = (() => { try{ return !!localStorage.getItem(KEY); }catch(e){ return false; } })();
+let VISITS = null, counting = false;
+const utcDay = () => new Date().toISOString().slice(0, 10), getSeen = () => { try{ return localStorage.getItem(SEEN) || ""; }catch(e){ return "off"; } }, setSeen = v => { try{ localStorage.setItem(SEEN, v); }catch(e){} };
+const noTrack = () => navigator.globalPrivacyControl === true || navigator.doNotTrack === "1";
+async function countVisit(){
+  const was = getSeen(), d = utcDay();
+  if(!FB_URL || ownerKey || was === "off" || was === d || counting || noTrack() || (navigator.webdriver && !window.__count)) return;
+  counting = true;
+  const fresh = !was && !HAD_PLAN, body = JSON.stringify({fresh, week:!was || monday(was) !== monday(d), month:was.slice(0, 7) !== d.slice(0, 7), phone:phone()});
+  try{ const r = await fetch(FB_URL + "/visits", {method:"POST", body, credentials:"omit"}); if(r.ok && getSeen() !== "off") setSeen(d); }catch(e){}   /* offline: tries again next time */
+  counting = false;
+}
+document.addEventListener("visibilitychange", () => { if(!document.hidden && P) countVisit(); });
+const toCard = id => { go("help"); setTimeout(() => { const a = $("#" + id); if(a) a.scrollIntoView({behavior:calm() ? "auto" : "smooth", block:"start"}); }, 350); };
+function privacyCard(){
+  if(!WD("privacy")) return "";
+  const off = getSeen() === "off";
+  return '<div class="card about-card" id="privacy"><h3>' + esc(WD("privacyTitle") || "Your privacy") + "</h3>" + WD("privacy") +
+    (!FB_URL ? "" : ownerKey ? '<p class="small muted">This device has the owner link, so it isn’t counted.</p>' : noTrack() ? '<p class="small muted">Your browser asks sites not to track you, so this device isn’t counted.</p>'
+      : '<div class="row"><button class="btn small" data-act="' + (off ? "count-on" : "count-off") + '">' + (off ? "Count this device again" : "Don’t count this device") + "</button>" + (off ? '<span class="small muted">This device isn’t being counted.</span>' : "") + "</div>") + "</div>";
+}
+function visitsCard(){
+  if(!ownerKey || !FB_URL) return "";
+  const days = (VISITS && VISITS.days) || [], now = utcDay(), sum = (k, f) => days.filter(f || (() => true)).reduce((a, x) => a + x[k], 0);
+  const top = '<div class="card visits-card"><div class="card-h"><h3>Visitors</h3><span class="small muted">Only you can see this</span></div>';
+  if(!VISITS) return top + '<p class="small muted" style="margin-top:6px">Loading…</p></div>';
+  if(!days.length) return top + '<p class="small muted" style="margin-top:6px">' + (VISITS.err ? "Couldn’t load the count just now." : "Nobody counted yet. Each phone or computer that opens the planner will show here.") + "</p></div>";
+  const mon = monday(now), mo = now.slice(0, 7), month = x => x.day.slice(0, 7) === mo, by = {}; days.forEach(x => { by[x.day] = x; });
+  const n30 = Array.from({length:30}, (_, i) => addDays(now, i - 29)), max = Math.max(1, ...n30.map(d => (by[d] || {n:0}).n)), first = days[days.length - 1].day;
+  const big = (v, t) => "<div><b>" + v.toLocaleString("en-GB") + "</b><span>" + t + "</span></div>";
+  const months = [...new Set(days.map(x => x.day.slice(0, 7)))].slice(0, 24), ph = Math.round(100 * sum("phone", month) / Math.max(1, sum("n", month)));
+  return top + '<div class="vs-nums">' + big((by[now] || {n:0}).n, "today") + big(sum("week", x => x.day >= mon), "this week") + big(sum("month", month), "this month") + big(sum("fresh"), "new, in all") + "</div>" +
+    '<div class="vs-plot" role="img" aria-label="Visitors a day over the last 30 days. The busiest had ' + max + '.">' + n30.map(d => { const v = (by[d] || {n:0}).n; return '<i data-tip="' + fmt(d) + ": " + v + '"><b style="height:' + (v ? Math.max(4, Math.round(100 * v / max)) : 0) + '%"></b></i>'; }).join("") + "</div>" +
+    '<div class="vs-ax small muted"><span>' + fmt(n30[0]) + "</span><span>busiest day: " + max + "</span><span>today</span></div>" +
+    '<p class="small" style="margin-top:10px">' + sum("fresh", month) + " of this month’s visitors were new. " + ph + "% of visits were on a phone.</p>" +
+    '<details class="vs-all"' + keep("visits") + '><summary>All the numbers</summary><div class="vs-tables"><table><caption>By month</caption><tr><th>Month</th><th>Visitors</th><th>New</th></tr>' + months.map(m => { const f = x => x.day.slice(0, 7) === m; return "<tr><td>" + MON[+m.slice(5) - 1] + " " + m.slice(0, 4) + "</td><td>" + sum("month", f) + "</td><td>" + sum("fresh", f) + "</td></tr>"; }).join("") + "</table>" +
+    "<table><caption>By day</caption><tr><th>Day</th><th>Visitors</th><th>New</th></tr>" + days.slice(0, 30).map(x => "<tr><td>" + fmt(x.day) + "</td><td>" + x.n + "</td><td>" + x.fresh + "</td></tr>").join("") + "</table></div></details>" +
+    '<p class="small muted" style="margin-top:8px">A phone or computer counts once a day, however often it’s opened, so someone using both counts as two. Devices you’ve opened with your owner link aren’t counted. Counting began on ' + fmtY(first) + ".</p></div>";
 }
 async function claimOwner(k){
   ownerKey = k; try{ await ownerFetch(""); localStorage.setItem(OKEY, k); await loadInbox(); view = "plan"; render(); toast("This device can now read feedback: see My plan"); }
@@ -2760,7 +2805,9 @@ document.addEventListener("click", e => {
     "free-weeks": () => freeWeeksSheet(),
     "fw-toggle": () => { const w = el.dataset.w, f = new Set(P.freeWeeks || []); if(f.has(w)) f.delete(w); else f.add(w); P.freeWeeks = Array.from(f).sort(); save(); el.setAttribute("aria-pressed", f.has(w)); },
     "free-plan": () => { if(!(P.freeWeeks || []).some(w => w >= thisWeek)){ toast("Tap a week or two first"); return; } let n = 0; closeSheet(); change(() => { n = planIntoFreeWeeks(); }, null); toast(n ? plural(n, "sowing") + " moved into your free weeks" : "Nothing needed moving: no sowings within three weeks of your free weeks", !!n); },
-    about: () => { go("help"); setTimeout(() => { const a = $("#about"); if(a) a.scrollIntoView({behavior:calm() ? "auto" : "smooth", block:"start"}); }, 350); },
+    about: () => toCard("about"), privacy: () => toCard("privacy"),
+    "count-off": () => { setSeen("off"); render(); toast("This device won’t be counted"); },
+    "count-on": () => { setSeen(utcDay()); render(); toast("This device will be counted again from tomorrow"); },
     "pr-what": () => { PR.what = el.dataset.v; render(); },
     "print-go": () => { PR.what = el.dataset.what || "plan"; go("print"); },
     region: () => { W = W || {}; setup(1); },
@@ -2873,7 +2920,8 @@ document.addEventListener("keydown", e => { if(e.key === "Escape" && $("#sheet")
   else splash();
   if(view !== "start") try{ history.replaceState(navState(), ""); }catch(e){}
   setLook(getLook());
-  if(ownerKey){ loadInbox().then(() => { if(!$("#sheet") && (view === "todo" || view === "more")) render(); }); }
+  if(ownerKey){ loadInbox().then(() => { if(!$("#sheet") && (view === "todo" || view === "plan")) render(); }); }
+  else if(!window.__moving) countVisit();
   pull(true);
   try{ if(sessionStorage.getItem("allotment-simple:moved")){ sessionStorage.removeItem("allotment-simple:moved"); setTimeout(() => toast("The planner has a new address, and your plan came with it. Bookmark this page."), 600); } }catch(e){}
   window.__plan = {get P(){ return P; }, readList, suggestions:() => suggestions().map(x => ({id:x.c.id, name:x.c.name, why:x.why})), placeNow:() => { P.autoPlace = true; fillAll(); save(); render(); }, spaceByMonth, lateIssues:() => lateIssues().map(x => ({p:x.p.id, q:x.q.id, late:x.late})), myYield, weekList, seasonGaps, gmIdea, amountPlan2:(id) => amountPlan(CROP[id], wantOf(id).amt), datesOf, checks, fillers, amountPlan, CROP, trayUse, startOf, prepLeft, routineDue, harvestDue, issuesOf};

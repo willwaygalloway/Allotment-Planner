@@ -1152,6 +1152,25 @@ body:has(.wk-foot) .toast{bottom:calc(144px + env(safe-area-inset-bottom))}
 .seg button[aria-pressed="true"]{color:var(--leaf-ink)}
 @media (max-width:759.98px){.hero:has(.ps-step){flex-wrap:nowrap}.hero:has(.ps-step) h1{font-size:25px}.ps-now{min-width:68px}}
 @media (max-width:359.98px){.hero:has(.ps-step){flex-wrap:wrap}}
+
+/* ---------- v30: visitors (owner only), and the Privacy card ---------- */
+.about-card{scroll-margin-top:84px}
+.visits-card{border-left:5px solid var(--frost)}
+.vs-nums{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 14px}
+.vs-nums b{display:block;font-size:26px;line-height:1.15;color:var(--ink)}
+.vs-nums span{font-size:14px;color:var(--ink-2)}
+.vs-plot{display:flex;align-items:flex-end;height:96px;border-bottom:1px solid var(--rule-2)}
+.vs-plot i{flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center;position:relative}
+.vs-plot b{width:calc(100% - 2px);max-width:18px;background:var(--leaf);border-radius:3px 3px 0 0}
+.vs-plot i:hover{background:var(--leaf-soft)}
+.vs-plot i:hover::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-style:normal;font-size:13px;padding:3px 8px;border-radius:8px;background:var(--ink);color:var(--sheet);z-index:2;pointer-events:none}
+.vs-plot i:nth-child(-n+3):hover::after{left:0;transform:none}.vs-plot i:nth-last-child(-n+3):hover::after{left:auto;right:0;transform:none}
+.vs-ax{display:flex;justify-content:space-between;margin-top:4px}
+.vs-all{margin-top:8px}.vs-all summary{cursor:pointer;font-weight:600;padding:8px 0}
+.vs-tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;align-items:start}
+.vs-tables table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+.vs-tables caption{text-align:left;font-weight:700;padding-bottom:4px}
+.vs-tables th,.vs-tables td{text-align:right;padding:5px 4px;border-bottom:1px solid var(--rule)}.vs-tables th:first-child,.vs-tables td:first-child{text-align:left}
 /* v31: the first visit on small phones, crops waiting for beds, feet or metres, and lines left out of a list */
 @media (max-width:759.98px){.ob-deck{min-height:calc(100vh - 80px);min-height:calc(100dvh - 80px)}}
 .ob-deck .ob-foot{position:static}
