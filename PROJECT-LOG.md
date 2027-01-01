@@ -171,3 +171,16 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
 - **Live?** Yes, on `main`, later the same day with the owner's OK, joined with My plot on phones (which went live first). All 16 sets of tests pass on the joined version. Plans saved by the earlier version open unchanged. Checked again on allotmentplan.com on a simulated phone and computer: the only browser error is Cloudflare's visitor-counting script, which the site's security policy blocks.
 - **Learnt:** a clickable mock-up before building got three useful corrections while they were still cheap to make.
 - **Learnt:** two pieces of work share one trial address, so putting one up replaces the other (it happened within three minutes). The trial now has this and "My plot on phones" together, from a one-off combined copy. Check what's on the trial before deploying, and combine rather than replace.
+
+### Ten made-up growers try the first visit
+- **Asked:** create ten people with different experience of technology and allotments, take them through the first visit, and suggest changes.
+- **Done:** ten simulated walk-throughs on phone, tablet and computer sizes, started in different months. These are not real people's opinions. Nothing in the app changed.
+- **Found, and checked separately:**
+  - Starting mid-season fills "Still to do" with jobs for crops never sown (in July: "start picking peas").
+  - "Next up" skips anything due in the next three weeks.
+  - A pasted crop list misses common names (potatoes, sprouts, French beans), reads "onion sets" as onions from seed, and drops a second variety and any unmatched line without saying so.
+  - On small phone screens the crop card's buttons slide under the bar at the foot.
+  - For keyboard and screen reader users, focus isn't moved to each new question or card.
+  - My plot says every bed is free, and suggests filling the gaps, before the chosen crops are in beds.
+- **Live?** Nothing to put live. Waiting for the owner to choose which changes to make.
+- **Learnt:** earlier tests mostly started in January, which hid the mid-season problem. Test new visits in several months.
