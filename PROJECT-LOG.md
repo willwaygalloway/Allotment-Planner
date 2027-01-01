@@ -154,7 +154,7 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
 ### My plot on phones: built
 - **Asked:** build it on the trial copy.
 - **Done:** tiles, Arrange, Walk the plot, the plot to scale for looking at on a phone, the "move to your computer" message with syncing offered, and the prompt on the computer after changes on a phone. Also: planned beds can be added from a phone, and the opening page has a link for bringing in a plan from another device. The guide is updated. Two new sets of tests; all 15 pass.
-- **Live?** On the trial only.
+- **Live?** Yes, on `main`, later the same day with the owner's OK. Plans saved by the earlier version were checked first: beds, crops and amounts open unchanged.
 - **Learnt:**
   - Comparing the beds before and after catches every way of changing them, and undone changes vanish by themselves. Noting each button press would have missed some.
   - The printed plan's test had stopped working before this change, because it set the clock in two ways at once. It now sets it once.
