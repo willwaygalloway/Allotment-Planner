@@ -138,6 +138,27 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
 
 ## 1 January 2027
 
+### The plot map on phones: ideas
+- **Asked:** the map is clunky on a phone, yet it's one of the most important features. Suggest other ways, even a looser "map" of growing spaces; then mock them up, and see whether "walk the plot" could sit beside a "plot designer".
+- **Done:** checked the map at phone size and made four working mock-ups with sample beds: big tiles grouped by area, "walk the plot" (one bed a screen, swipe to the next), a full-screen map to scale, and the tiles and the walk together behind a switch. They're kept outside this project.
+- **Still open:** which one to build.
+- **Live?** No. Nothing in the app has changed.
+- **Learnt:** drawing beds to true scale is what makes the phone map hard to use. Each bed is only 37 pixels wide, too small to name its crops, and the map starts more than halfway down the screen.
+
+### The plot map on phones: what was decided
+- **Decided:** tiles are the default on a phone; tapping one opens "walk the plot" at that bed. The plot to scale is made on a computer and shows on the phone afterwards. Changing the tiles on a phone prompts for the matching change on the computer.
+- **Done:** wrote it up in `docs/superpowers/specs/2027-01-01-phone-plot-design.md`, waiting for the owner's OK.
+- **Live?** No.
+- **Learnt:** a plan stays on one device until syncing is switched on, so "do this on your computer" has to offer syncing too, or people will find an empty plan there.
+
+### My plot on phones: built
+- **Asked:** build it on the trial copy.
+- **Done:** tiles, Arrange, Walk the plot, the plot to scale for looking at on a phone, the "move to your computer" message with syncing offered, and the prompt on the computer after changes on a phone. Also: planned beds can be added from a phone, and the opening page has a link for bringing in a plan from another device. The guide is updated. Two new sets of tests; all 15 pass.
+- **Live?** Yes, on `main`, later the same day with the owner's OK. Plans saved by the earlier version were checked first: beds, crops and amounts open unchanged.
+- **Learnt:**
+  - Comparing the beds before and after catches every way of changing them, and undone changes vanish by themselves. Noting each button press would have missed some.
+  - The printed plan's test had stopped working before this change, because it set the clock in two ways at once. It now sets it once.
+
 ### A new first visit: design and mock-up
 - **Asked:** the first visit isn't working well, especially on phones. Ideas other than a questionnaire, swiping, a route for experienced growers, tips, and follow-up questions (such as how many people fit in the greenhouse). Then: offer both starting with crops and starting with questions.
 - **Done:** walked through the current first visit at phone size, wrote a design (`docs/superpowers/specs/2027-01-01-first-visit-design.md`) and made a private clickable mock-up of all three routes. Nothing in the app changed.

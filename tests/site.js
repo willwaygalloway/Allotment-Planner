@@ -74,7 +74,7 @@ const upstream = http.createServer((req, res) => {
     await onboard(p, {aims:["most"]});
     for(const v of ["garden", "crops", "plan", "todo"]){ await p.click('.nav [data-view="' + v + '"]'); await p.waitForTimeout(250); }
     await p.click('.nav [data-view="garden"]'); await p.waitForTimeout(250);
-    await p.click('[data-act="gview"][data-v="list"]').catch(() => {}); await p.waitForTimeout(250);
+    await p.click(name === "phone" ? ".tile-card button" : '[data-act="gview"][data-v="list"]'); await p.waitForTimeout(250);
     await p.click('.nav [data-view="crops"]'); await p.waitForTimeout(250);
     const first = await p.$eval(".crop-card", c => c.id.slice(3)); await openCrop(p, first);
     await p.click('.nav [data-view="plan"]'); await p.waitForTimeout(250);

@@ -38,16 +38,17 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     ok(/portions? a week of potatoes, maincrop for \d+ weeks/.test(hm) && /kg/.test(hm) && /m²/.test(hm) && /rows?/.test(hm) && /plants/.test(hm), "the crop card spells it out: portions a week for so many weeks → kg → m² → rows → plants");
     ok(/Keep it:\s*Sack in garage/.test(hm), "with storage in a few words: Sack in garage");
     await p.screenshot({path:OUT + "/rows-" + label + "-crop.png"});
-    /* bed by bed shows rows */
-    await p.click('.nav [data-view="garden"]'); await p.waitForTimeout(300); await p.click('[data-act="gview"][data-v="list"]'); await p.click('[data-act="month"] >> nth=9'); await p.waitForTimeout(300);
-    ok(await p.$$eval(".bed .part .letter", l => l.some(x => /\d+ rows?|whole bed/.test(x.textContent))), "beds show crops as rows, not parts");
+    /* bed by bed (on a phone, Walk the plot) shows rows */
+    const ph = label === "phone"; let here = ".bed ";
+    await p.click('.nav [data-view="garden"]'); await p.waitForTimeout(300); if(ph){ for(let i = 0; i < 5; i++){ await p.click('[data-act="ps-step"][data-d="1"]'); await p.waitForTimeout(80); } const id = await p.$$eval(".tile-card", t => t.find(x => x.querySelector(".tc-run:not(.free)")).dataset.bed); await p.click('.tile-card[data-bed="' + id + '"] button'); await p.waitForTimeout(500); here = '.wk-bed[data-bed="' + id + '"] '; } else { await p.click('[data-act="gview"][data-v="list"]'); await p.click('[data-act="month"] >> nth=9'); } await p.waitForTimeout(300);
+    ok(await p.$$eval(ph ? ".wk-run small" : ".bed .part .letter", l => l.some(x => /\d+ rows?|whole bed/.test(x.textContent))), "beds show crops as rows, not parts");
     await p.screenshot({path:OUT + "/rows-" + label + "-beds.png"});
     /* crop sheet: choose a bed and a number of rows */
-    await p.click('.bed .part[data-act="edit"] >> nth=0'); await p.waitForTimeout(300);
+    await p.click(ph ? here + '.wk-run[data-act="edit"] >> nth=0' : '.bed .part[data-act="edit"] >> nth=0'); await p.waitForTimeout(300);
     ok(await p.isVisible("#c-rows") && !(await p.$$eval("#c-where option", l => l.some(o => /part [A-H]/.test(o.textContent)))), "a crop's sheet asks which bed and how many rows");
     await p.click('#sheet .sheet-h [data-act="close"]'); await p.waitForTimeout(200);
     /* readiness: four stages and covers */
-    await p.click('.bed .prep-chip >> nth=0'); await p.waitForTimeout(300);
+    await p.click(here + '.prep-chip >> nth=0'); await p.waitForTimeout(300);
     ok(await p.$$eval(".prep-steps li", l => l.length) === 4, "readiness has four stages");
     await p.evaluate(() => { window.__sheetNode = document.querySelector("#sheet .sheet"); });
     await p.click('[data-act="prep-set"][data-i="3"]'); await p.waitForTimeout(300);
@@ -57,7 +58,7 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     await p.click('#sheet .sheet-h [data-act="close"]'); await p.waitForTimeout(200);
     if(tomBed){
       const before = await p.evaluate(id => window.__plan.datesOf(window.__plan.P.plants.find(x => x.crop === "tomatoes" && x.bed === id)).plant, tomBed);
-      await p.evaluate(id => { const i = window.__plan.P.beds.findIndex(x => x.id === id); document.querySelectorAll(".bed .prep-chip")[i].click(); }, tomBed); await p.waitForTimeout(300);
+      await p.evaluate(id => { document.querySelector('.prep-chip[data-bed="' + id + '"]').click(); }, tomBed); await p.waitForTimeout(300);
       await p.click('[data-act="bed-flag"][data-k="fleece"]'); await p.waitForTimeout(300);
       const after = await p.evaluate(id => window.__plan.datesOf(window.__plan.P.plants.find(x => x.crop === "tomatoes" && x.bed === id)).plant, tomBed);
       ok(after < before, "fleecing a bed lets tomatoes go out sooner (" + before + " → " + after + ")");

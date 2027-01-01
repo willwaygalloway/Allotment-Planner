@@ -122,18 +122,14 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     if(gmBtn){ await gmBtn.click(); await page.waitForTimeout(300); p = await P(); const g1 = p.plants.find(q => /^gm-/.test(q.crop)); ok(!!g1 && !p.wants.some(w => /^gm-/.test(w.crop)), "green manure sown, and kept off the list of crops to eat"); }
     await page.locator(".gaps").screenshot({path:OUT + "/f-" + label + "-12gm.png"});
 
-    // map on a phone: a tap selects, a swipe scrolls, nothing moves unless Move things is on
+    // the map to scale, on a computer (phones have tiles: tests/phone.js)
+    if(label === "desk"){
     await page.click('[data-act="gview"][data-v="map"]'); await page.waitForTimeout(400);
     await page.evaluate(() => { const t = document.querySelector("#toast"); if(t) t.hidden = true; });
     const bed = (await P()).beds[1]; const before = [bed.x, bed.y];
     await page.locator('#plotmap [data-mi="b:' + bed.id + '"]').scrollIntoViewIfNeeded();
     const box = await page.locator('#plotmap [data-mi="b:' + bed.id + '"]').boundingBox();
-    if(label === "phone"){
-      await page.locator('#plotmap [data-mi="b:' + bed.id + '"]').tap(); await page.waitForTimeout(300);
-      ok(/Bed /.test(await page.textContent("h1")), "tapping a bed on a phone opens the bed");
-      const after = (await P()).beds[1]; ok(after.x === before[0] && after.y === before[1], "tapping doesn't move it");
-      await page.click('[data-act="back"]'); await page.waitForTimeout(400);
-    } else {
+    {
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2, {steps:5}); await page.mouse.up(); await page.waitForTimeout(300);
       const after = (await P()).beds[1]; ok(after.x !== before[0], "dragging with a mouse still moves a bed");
     }
@@ -144,6 +140,7 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     ok(Math.abs((await P()).beds[1].x - x0 - 0.1) < 0.01, "arrow moves the bed 10 cm");
     await page.click('[data-act="map-menu"]'); await page.click('[data-act="map-zoom"][data-d="1"]'); await page.waitForTimeout(200);
     await shot("8map");
+    }
     console.log(label, "errors", JSON.stringify(errs));
     await ctx.close();
   }
