@@ -152,5 +152,5 @@ node tests/site.js                     # the own-address Worker (redirects, secu
 8. **Space first, varieties, year strip, Next week, free weeks, AI note: live 20 Dec 2026.** The owner is filling in the words spreadsheet.
 9. **First visit: the plan so far, amounts on crops, good pairs: live 20 Dec 2026.**
 10. **Each bed in depth (bed page), whole/half/quarter shares, reload bar: live 20 Dec 2026.**
-11. **New first visit (Jan 2027): on the trial copy only**, waiting for the owner to try it before it goes on `main`.
+11. **New first visit (Jan 2027): on the trial copy only**, waiting for the owner to try it before it goes on `main`. The trial holds it combined with branch `claude/busy-euler-xuxqpw` (My plot on phones); a deploy from either branch alone removes the other. When merging: keep both `v28` CSS blocks, `phoneCard()` on This week, and the "Use a plan from my other device" link on the opening page.
 12. **The owner's own crops:** they may give their list of crops, sowing dates and real tray numbers. Enter these through the app (or their plan file), never into the code or these notes, then report tray clashes and when cells free up.
