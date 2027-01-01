@@ -135,3 +135,11 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
 - **Live?** On main. The site itself doesn't change.
 - **Learnt:** the sowing-calendar research couldn't reach the seed and RHS websites from this session, because they're blocked by its network settings. It moves to a fresh chat, where the sites can be allowed or the PDFs uploaded.
 
+
+## 1 January 2027
+
+### A new first visit: design and mock-up
+- **Asked:** the first visit isn't working well, especially on phones. Ideas other than a questionnaire, swiping, a route for experienced growers, tips, and follow-up questions (such as how many people fit in the greenhouse). Then: offer both starting with crops and starting with questions.
+- **Done:** walked through the current first visit at phone size, wrote a design (`docs/superpowers/specs/2027-01-01-first-visit-design.md`) and made a private clickable mock-up of all three routes. Nothing in the app changed.
+- **Live?** No. Waiting for the owner's OK on the design.
+- **Learnt:** measuring the pages on a phone-sized screen showed the problem quickly: nine question pages, some two to four screens tall.
