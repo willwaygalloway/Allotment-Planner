@@ -80,7 +80,7 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
   jobs.push(async () => { /* feet */
     const p = await open(); await p.own("lettuce", "midlands", async () => { await p.tap('[data-u="ft"]'); await p.fill('[data-own="len|0"]', "8"); await p.fill('[data-own="wid|0"]', "4"); });
     let P = await p.P(); ok(P.units === "ft" && P.beds.every(x => x.len === 2.4 && x.wid === 1.2), "beds typed as 8 × 4 ft are kept as 2.4 × 1.2 m"); await p.nav("crops"); ok(/sq ft/.test(await p.textContent("#main")) && !/m²/.test(await p.textContent("#main")), "Crops speaks in square feet");
-    await p.nav("garden"); await p.act("beds-edit"); ok(await p.inputValue('[data-bf="len"]') === "8", "Edit beds shows feet"); await p.tap('#sheet [data-u="m"]'); ok(await p.inputValue('[data-bf="len"]') === "2.4" && !(await p.P()).units, "and switches back to metres"); await end(p);
+    await p.nav("garden"); await p.act("beds-edit"); ok(await p.inputValue('[data-bf="len"]') === "8", "Edit beds shows feet"); await p.act("beds-done"); await p.nav("plan"); await p.tap('details[data-keep="set-units"] > summary'); await p.tap('[data-u="m"]'); await p.nav("garden"); await p.act("beds-edit"); ok(await p.inputValue('[data-bf="len"]') === "2.4" && !(await p.P()).units, "and Settings switches back to metres"); await end(p);
   });
   jobs.push(async () => { /* Getting started */
     const p = await open(); await p.own("lettuce"); await p.nav("todo"); const ids = await p.$$eval("[data-gs]", l => l.map(x => x.dataset.gs)); ok(ids.length <= 5 && !ids.includes("map") && !ids.includes("trays"), "a short Getting started on a phone: " + ids); await end(p);

@@ -1193,3 +1193,7 @@ body:has(.wk-foot) .toast{bottom:calc(144px + env(safe-area-inset-bottom))}
 .place-card{border-left:5px solid var(--leaf)}.place-card p{margin:4px 0 10px}.wk-place{width:100%;margin-bottom:10px}
 .unit-seg button{min-height:40px}.unit-row{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .own-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+/* v32: settings in groups, and larger text */
+.set-g{font-size:17px;margin:20px 0 8px;color:var(--ink-2)}.set-h+.set-g{margin-top:4px}
+[data-text="large"] #main,[data-text="large"] .sheet-h,[data-text="large"] #sheet-body,[data-text="large"] .sheet>.foot{zoom:1.12}
+[data-text="largest"] #main,[data-text="largest"] .sheet-h,[data-text="largest"] #sheet-body,[data-text="largest"] .sheet>.foot{zoom:1.25}

@@ -176,7 +176,7 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
 ### Counting visitors
 - **Asked:** switch off Cloudflare's visitor counting, and add our own count in the most appropriate place.
 - **Done:** the live site now tells Cloudflare to leave its pages alone, so its script is gone. Our own count is a daily tally that each phone or computer adds one to, once a day. It sits under the Feedback inbox on My plan, where only the owner sees it. A Privacy link at the foot of every page says what's counted and lets people say no.
-- **Live?** Cloudflare's script is gone from the live site. The new count is on the trial, waiting for the owner's OK.
+- **Live?** Cloudflare's script is gone from the live site. The new count went live later the same day.
 - **Learnt:**
   - A device can work out for itself whether this is its first visit this week or month. So the totals can show different visitors without giving anyone a number or storing anything about them.
   - The Cloudflare key used here can look at the account's analytics setting but not change it. One line in the program that serves the site did the same job.
@@ -204,5 +204,15 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
   - Each new question or card is announced to screen readers, and the keyboard carries on from there.
   - My plot offers "Put my crops in beds" instead of calling every bed free.
 - **Done, worth doing next:** feet as well as metres; Getting started cut from nine items to five or six (fewer for pots, and no map on a phone); strawberries and other fruit say when the first picking comes; cards you can sow now come first; in very cold places hardy crops wait for the thaw.
-- **Live?** Trial only.
+- **Live?** Trial first, then live later the same day (see the next entry).
 - **Learnt:** checking the list reader against the planner's own crop names found a mistake the everyday names hadn't: "Potatoes, first early" was read as two crops. Try the plainest input as well as the awkward ones.
+
+### 1 Jan: settings, autumn dates, and going live
+- **Asked:** put feet or metres in Settings and think of other settings people might want; one visitor count is enough; fix the autumn dates; go live and check.
+- **Done:**
+  - Settings are in five groups. Metres or feet lives there (and on "Set it up your way", before there's a plan).
+  - New settings: text size, the opening picture on or off, how much extra to grow (none, a little, plenty), and counting visits on or off.
+  - Autumn sowings now go in earlier where the first frost comes early, and a little later where it's mild. It was the other way round. Crops that stand the winter are still picked in spring at the right time. In plans people had already saved, crops already started keep their dates, and nothing is moved into another crop.
+  - The site has one visitor count: our own. Cloudflare's stays off.
+- **Live?** Yes, on `main`, with the owner's OK.
+- **Learnt:** a date rule that looks right in one place can be backwards in another. The guide's dates come from west Wales, where this rule changes nothing, so it only showed in the Highlands and Cornwall. Check both ends of the country.
