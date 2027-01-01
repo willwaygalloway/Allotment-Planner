@@ -6,7 +6,7 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
 (async () => {
   const b = await chromium.launch(); const errs = [];
   for(const [name, opts] of [["desk", {viewport:{width:1280, height:900}}], ["phone", devices["Pixel 7"]]]){
-    const ctx = await b.newContext(opts); await ctx.addInitScript(() => { Date.now = (n => () => n)(new Date("2027-02-10T10:00:00").getTime()); });
+    const ctx = await b.newContext(opts);
     const p = await ctx.newPage(); p.on("pageerror", e => errs.push(name + ": " + e.message));
     await p.clock.install({time:new Date("2027-02-10T10:00:00")});
     await p.goto("http://localhost:8766/"); await p.waitForTimeout(300);

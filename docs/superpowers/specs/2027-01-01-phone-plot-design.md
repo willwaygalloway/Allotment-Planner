@@ -1,6 +1,6 @@
 # My plot on phones: tiles, Walk the plot, and the map to scale on a computer
 
-Status: waiting for the owner's approval.
+Status: approved by the owner on 1 January 2027; built on the trial copy.
 
 ## Why
 

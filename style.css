@@ -1073,3 +1073,55 @@ body.splashing{overflow:hidden}
 .frac-chips{display:flex;gap:6px;margin:6px 0 2px;flex-wrap:wrap}.frac-chips .chip{padding:4px 10px;font-size:13px}
 .stale-bar{display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:14px}
 @media (max-width:520px){.bp-run b{font-size:13px}.bp-run small{display:none}.bed-year li button{grid-template-columns:1fr}}
+
+/* v28: My plot on a phone: tiles, Walk the plot, and the plot to scale */
+.ps-step{display:flex;align-items:center;border:1px solid var(--rule-2);border-radius:22px;background:var(--sheet);flex:none}
+.ps-step button{appearance:none;border:0;background:none;color:inherit;font:inherit;font-size:24px;line-height:1;width:44px;height:44px;cursor:pointer}
+.ps-step button:disabled{opacity:.3}
+.ps-now{min-width:74px;text-align:center;font-size:15px}
+.phone-seg{display:grid;grid-template-columns:1fr 1fr;margin-bottom:12px}.phone-seg button{min-height:44px}
+.plot-tiles{margin-bottom:18px}.plot-tiles .btn,.plot-tiles select,.tc-area input{min-height:44px}
+.tiles-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.tile-sec{margin-top:12px}.tile-sec .section-h{margin:0 0 8px;overflow-wrap:anywhere}
+.tile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tile-card{background:var(--sheet);border:1px solid var(--rule);border-radius:12px;min-width:0}
+.tile-card>button{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;height:100%;padding:8px 10px 10px;display:flex;flex-direction:column;gap:6px;cursor:pointer;border-radius:12px}
+.tile-card.arr{padding:8px 10px 10px;display:flex;flex-direction:column;gap:8px}
+.tc-h{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:26px;width:100%}
+.tc-name{font-weight:700;font-size:18px;overflow-wrap:anywhere;min-width:0}
+.tc-flag{background:#F2B25C;color:#16201A;border-radius:10px;padding:2px 8px;font-size:13px;font-weight:700;white-space:nowrap;flex:none}
+.tc-flag.plan{background:transparent;color:var(--ink-2);border:1px dashed var(--ink-3)}
+.tc-bed{display:flex;flex-direction:column;width:100%;min-height:118px;flex:1;border:3px solid var(--timber);border-radius:6px;overflow:hidden;background:var(--soil);box-sizing:border-box}
+.tile-card.future .tc-bed,.wk-pic.future{border-style:dashed}
+.tc-run{flex-basis:0;min-height:24px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:14px;font-weight:700;line-height:1.1;padding:2px 4px;color:#16201A;overflow-wrap:anywhere;box-shadow:0 1px 0 rgba(22,32,26,.25)}
+.tc-run.free{color:var(--ink-2);box-shadow:none}
+.tc-mv{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tc-mv .btn{justify-content:center;font-size:20px}
+.tile-card select{width:100%;min-width:0}
+.tc-area{display:flex;gap:8px;margin-bottom:8px}.tc-area input{flex:1;min-width:0;font-weight:700}
+.tc-add{margin-top:10px;width:100%;justify-content:center}
+.tile-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.wk-strip{position:relative;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:12px}
+.wk-strip button{appearance:none;flex:1 0 auto;min-width:44px;height:44px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 8px;border:1px solid var(--rule-2);border-radius:8px;background:var(--sheet);color:inherit;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.wk-strip button[aria-current="true"]{background:var(--leaf);border-color:var(--leaf);color:var(--leaf-ink)}
+.wk-scroll{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.wk-strip::-webkit-scrollbar,.wk-scroll::-webkit-scrollbar{display:none}
+.wk-bed{flex:0 0 100%;min-width:0;box-sizing:border-box;padding:0 2px 8px;scroll-snap-align:start;scroll-snap-stop:always}
+.wk-h{display:flex;align-items:center;gap:12px;margin-bottom:10px}.wk-h h2{font-size:38px;line-height:1;margin:0;overflow-wrap:anywhere;min-width:0}.wk-h>span:first-of-type{flex:1;min-width:0;overflow-wrap:anywhere}
+.wk-h .prep-chip{min-height:44px}
+body:has(.wk-foot) .toast{bottom:calc(144px + env(safe-area-inset-bottom))}
+.wk-pic{display:flex;flex-direction:column;min-height:250px;border:7px solid var(--timber);border-radius:12px;overflow:hidden;background:var(--soil);margin-bottom:12px}
+.wk-run{appearance:none;border:0;flex-basis:0;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 8px;font:inherit;line-height:1.2;color:#16201A;cursor:pointer;box-shadow:0 1px 0 rgba(22,32,26,.25)}
+.wk-run b{font-size:19px}.wk-run small{font-size:13px}
+.wk-run.free{background:transparent;color:var(--ink-2);box-shadow:none}
+.wk-run:focus-visible,.tile-card>button:focus-visible{outline:3px solid var(--leaf);outline-offset:-3px}
+.wk-jobs{margin-bottom:12px}.wk-more,.what-btn{min-height:44px}.wk-more{width:100%;justify-content:center}
+.wk-foot{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0 16px;z-index:3}
+.wk-foot .btn{min-height:48px;justify-content:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:0 2px 10px rgba(22,32,26,.18)}
+.scale-msg h2{margin-bottom:8px}.scale-msg p{margin-bottom:12px}.scale-msg .btn{min-height:44px}
+.scale-zoom{flex:none}.scale-zoom .btn{min-width:44px;min-height:44px;justify-content:center}
+.made-note{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.phone-card{border-color:#D9772E}.phone-card p{margin-bottom:10px}
+.plotmap .mi.changed .edge{stroke:#D9772E;stroke-width:.14}
+.seg button[aria-pressed="true"]{color:var(--leaf-ink)}
+@media (max-width:759.98px){.hero:has(.ps-step){flex-wrap:nowrap}.hero:has(.ps-step) h1{font-size:25px}.ps-now{min-width:68px}}
+@media (max-width:359.98px){.hero:has(.ps-step){flex-wrap:wrap}}

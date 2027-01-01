@@ -52,7 +52,8 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     const q2 = (await P()).plants.find(x => x.id === "late-q");
     ok(q2.dates.plant > setup.q.plant, label + ": the kale now goes in later (" + q2.dates.plant + ")");
 
-    // ---- maps: the Beds tab opens on the map; now and plan
+    // ---- maps, on a computer (phones have tiles: tests/phone.js): the Beds tab opens on the map; now and plan
+    if(label === "desk"){
     await page.click('.nav [data-view="garden"]'); await page.waitForTimeout(500);
     ok(await page.isVisible("#plotmap"), label + ": the Beds tab opens on the plot map");
     ok(await page.isVisible('[data-act="map-layer"][data-l="plan"]'), label + ": with Your plot now / Your plan");
@@ -72,6 +73,7 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     ok(await page.isVisible("text=Build bed " + nb.name), label + ": To do lists building the bed");
     await page.click('[data-act="map-built"][data-bed="' + nb.id + '"]'); await page.waitForTimeout(300);
     ok(!(await P()).beds.find(x => x.id === nb.id).future, label + ": ‘Built’ makes it a real bed");
+    }
     await ctx.close();
   }
   console.log("errors", JSON.stringify(errs));
