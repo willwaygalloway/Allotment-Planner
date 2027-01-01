@@ -135,3 +135,12 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
 - **Live?** On main. The site itself doesn't change.
 - **Learnt:** the sowing-calendar research couldn't reach the seed and RHS websites from this session, because they're blocked by its network settings. It moves to a fresh chat, where the sites can be allowed or the PDFs uploaded.
 
+
+## 1 January 2027
+
+### The plot map on phones: ideas
+- **Asked:** the map is clunky on a phone, yet it's one of the most important features. Suggest other ways, even a looser "map" of growing spaces; then mock them up, and see whether "walk the plot" could sit beside a "plot designer".
+- **Done:** checked the map at phone size and made four working mock-ups with sample beds: big tiles grouped by area, "walk the plot" (one bed a screen, swipe to the next), a full-screen map to scale, and the tiles and the walk together behind a switch. They're kept outside this project.
+- **Still open:** which one to build.
+- **Live?** No. Nothing in the app has changed.
+- **Learnt:** drawing beds to true scale is what makes the phone map hard to use. Each bed is only 37 pixels wide, too small to name its crops, and the map starts more than halfway down the screen.
