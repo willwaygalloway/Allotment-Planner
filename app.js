@@ -1314,23 +1314,23 @@ function viewTodo(){
     yearStrip() +
     (late.length ? '<div class="card"><div class="card-h"><h3>Still to do</h3><span class="small muted">from the last few weeks</span></div><ul class="jobs">' + late.map(li).join("") + "</ul></div>" : "") +
     steps.replace(lateCard(), "").replace(stepsCard(), "") + whatCard + routineCard + prepCard +
-    '<div class="card"><div class="card-h"><h3>Coming up</h3><button class="btn small" data-act="nav" data-view="cal">Whole year</button></div>' + soon.map(s => '<p class="week-h">Week of ' + fmt(s.w) + (isAway(s.w) ? " · you’re away" : "") + "</p>" + (s.list.length ? '<ul class="jobs">' + s.list.map(li).join("") + "</ul>" : '<p class="small muted">Nothing planned.</p>')).join("") + "</div>";
+    '<div class="card"><div class="card-h"><h3>Coming up</h3><button class="btn small" data-act="nav" data-view="cal">Whole year</button></div>' + soon.map(s => '<p class="week-h">Week of ' + fmt(s.w) + (isAway(s.w) ? " · you’re away" : freeLeft().includes(s.w) ? " · more time" : "") + "</p>" + (s.list.length ? '<ul class="jobs">' + s.list.map(li).join("") + "</ul>" : '<p class="small muted">Nothing planned.</p>')).join("") + "</div>";
 }
-/* where you are in the year: each month's sowing and planting, what's being picked, your free weeks, and today */
+/* where you are in the year: each month's sowing and planting, what's being picked, weeks with more time, weeks away, and today */
 function yearStrip(){
-  const y = parse(today).getFullYear(), jobs = allJobs(), free = P.freeWeeks || [], m0 = parse(today).getMonth();
+  const y = parse(today).getFullYear(), jobs = allJobs(), free = P.freeWeeks || [], more = freeLeft().length, m0 = parse(today).getMonth();
   const cols = MON.map((m, i) => { const a = y + "-" + pad(i + 1) + "-01", z = i === 11 ? (y + 1) + "-01-01" : y + "-" + pad(i + 2) + "-01", n = jobs.filter(j => (j.kind === "sow" || j.kind === "plant") && j.date >= a && j.date < z).length, pick = harvestMonths ? P.plants.some(q => { const c = CROP[q.crop], d = datesOf(q); return !c.gm && d.harvest < z && d.clear > a && inPick(c, y + "-" + pad(i + 1) + "-15"); }) : false, fw = free.filter(w => w >= a && w < z).length, aw = (P.away || []).filter(w => w >= a && w < z).length;
-    return '<button class="ys-m' + (i === m0 ? " now" : "") + (pick ? " pick" : "") + '" data-act="nav" data-view="cal" title="' + MONTH[i] + ": " + plural(n, "sowing or planting job") + (fw ? ", " + plural(fw, "free week") : "") + (aw ? ", " + plural(aw, "week away", "weeks away") : "") + '"><i style="height:' + Math.min(100, n * 12) + '%"></i>' + (fw || aw ? '<em aria-hidden="true">' + "<i></i>".repeat(Math.min(3, fw)) + '<i class="aw"></i>'.repeat(Math.min(3, aw)) + "</em>" : "") + "<small>" + m[0] + "</small></button>"; }).join("");
+    return '<button class="ys-m' + (i === m0 ? " now" : "") + (pick ? " pick" : "") + '" data-act="nav" data-view="cal" title="' + MONTH[i] + ": " + plural(n, "sowing or planting job") + (fw ? ", " + plural(fw, "week with more time", "weeks with more time") : "") + (aw ? ", " + plural(aw, "week away", "weeks away") : "") + '"><i style="height:' + Math.min(100, n * 12) + '%"></i>' + (fw || aw ? '<em aria-hidden="true">' + "<i></i>".repeat(Math.min(3, fw)) + '<i class="aw"></i>'.repeat(Math.min(3, aw)) + "</em>" : "") + "<small>" + m[0] + "</small></button>"; }).join("");
   const wk = Math.ceil((daysBetween(y + "-01-01", today) + 1) / 7), pos = (daysBetween(y + "-01-01", today) / (daysBetween(y + "-01-01", (y + 1) + "-01-01"))) * 100;
   return '<div class="card yearstrip"><div class="card-h"><h3>Where you are in the year</h3><span class="small muted">week ' + wk + " of 52</span></div>" +
     '<p class="small" style="margin:2px 0 10px">' + PR_SEASON[m0] + "</p>" +
     '<div class="ys">' + cols + '<span class="ys-today" style="left:' + pos + '%" aria-hidden="true"></span></div>' +
-    '<p class="ys-key small muted"><span><i class="k-jobs"></i>sowing and planting</span><span><i class="k-pick"></i>picking</span>' + (free.length ? '<span><i class="k-wk"></i>your free weeks</span>' : "") + ((P.away || []).some(w => w.slice(0, 4) === String(y)) ? '<span><i class="k-wk aw"></i>weeks away</span>' : "") + "</p>" +
-    '<div class="row" style="margin-top:8px"><button class="btn small" data-act="free-weeks">' + (free.length ? "Free weeks (" + free.length + ")" : "Pick weeks when you’ve time to spare") + '</button><button class="btn small" data-act="away-weeks">' + (awayLeft().length ? "Weeks away (" + awayLeft().length + ")" : "Weeks you’re away") + "</button></div></div>";
+    '<p class="ys-key small muted"><span><i class="k-jobs"></i>sowing and planting</span><span><i class="k-pick"></i>picking</span>' + (free.some(w => w.slice(0, 4) === String(y)) ? '<span><i class="k-wk"></i>more time</span>' : "") + ((P.away || []).some(w => w.slice(0, 4) === String(y)) ? '<span><i class="k-wk aw"></i>weeks away</span>' : "") + "</p>" +
+    '<div class="row" style="margin-top:8px"><button class="btn small" data-act="free-weeks">' + (more ? "More time (" + more + ")" : "Weeks you have more time") + '</button><button class="btn small" data-act="away-weeks">' + (awayLeft().length ? "Weeks away (" + awayLeft().length + ")" : "Weeks you’re away") + "</button></div></div>";
 }
-/* free weeks (time to spare: P.freeWeeks) and weeks away (P.away), both kept as Mondays and picked on the same sheet; a week is one or the other */
+/* weeks with more time (P.freeWeeks) and weeks away (P.away), both kept as Mondays and picked on the same sheet; a week is one or the other */
 const WEEKS = {
-  free:{key:"freeWeeks", title:"Weeks when you’ve time to spare", word:"free", text:"Tap the weeks you know you’ll have a good few hours at the plot: a holiday, a quiet weekend. The planner can then gather nearby sowings into those weeks, so you do a big batch at once.", btn:"Move sowings into these weeks"},
+  free:{key:"freeWeeks", title:"Weeks you have more time", word:"more time", text:"Tap the weeks when you’ll have more time for the plot: a week off, a quiet weekend. The planner can then gather nearby sowings into those weeks, so you do a big batch at once.", btn:"Move sowings into these weeks"},
   away:{key:"away", title:"Weeks you’re away", word:"away", text:"Tap the weeks you’ll be away for most of. The planner can then move sowing and planting to weeks you’re here, and reminds you what to do before you go.", btn:"Move these jobs"}
 };
 function weeksSheet(kind){
@@ -1341,29 +1341,32 @@ function weeksSheet(kind){
   const note = w => [jobsByWeek[w] ? plural(jobsByWeek[w], "job") : "", other.has(w) ? o.word : ""].filter(Boolean).join(", ");
   sheet(K.title, '<p class="small muted" style="margin-bottom:12px">' + K.text + " Each number is the Monday the week starts on.</p>" +
     '<div class="fw-grid">' + months.map(d => '<div class="fw-m"><b>' + MON[d.getMonth()] + (d.getMonth() === 0 || d === months[0] ? " ’" + String(d.getFullYear()).slice(2) : "") + '</b><div class="chips">' + weeksIn(d).map(w => '<button class="chip" data-act="fw-toggle" data-w="' + w + '" aria-pressed="' + mine.has(w) + '" aria-label="Week of ' + fmt(w) + (note(w) ? ", " + note(w) : "") + '">' + parse(w).getDate() + (note(w) ? "<small>" + note(w) + "</small>" : "") + "</button>").join("") + "</div></div>").join("") + "</div>",
-    (kind === "away" ? '<p class="small" id="aw-line" role="status" hidden></p>' : "") + '<button class="btn" data-act="close">Done</button><span style="flex:1"></span><button class="btn primary" data-act="' + kind + '-plan">' + K.btn + "</button>");
-  if(kind === "away") awayLine();
+    '<p class="small" id="aw-line" role="status" hidden></p>' + '<button class="btn" data-act="close">Done</button><span style="flex:1"></span><button class="btn primary" data-act="' + kind + '-plan">' + K.btn + "</button>");
+  weeksLine();
 }
 function weekToggle(el){
   const K = WEEKS[ED.kind], o = WEEKS[ED.kind === "free" ? "away" : "free"], w = el.dataset.w, set = new Set(P[K.key] || []), on = !set.has(w);
   if(on) set.add(w); else set.delete(w);
   P[K.key] = Array.from(set).sort();
   if(on && (P[o.key] || []).includes(w)){ P[o.key] = P[o.key].filter(x => x !== w); const sm = $("small", el); if(sm){ const t = sm.textContent.split(", ").filter(x => x !== o.word).join(", "); if(t) sm.textContent = t; else sm.remove(); } }
-  save(); el.setAttribute("aria-pressed", on); if(ED.kind === "away") awayLine();
+  save(); el.setAttribute("aria-pressed", on); weeksLine();
 }
 /* ---- weeks away ---- */
 const isAway = w => (P.away || []).includes(w);
-const awayLeft = () => (P.away || []).filter(w => w >= thisWeek);
+const awayLeft = () => (P.away || []).filter(w => w >= thisWeek), freeLeft = () => (P.freeWeeks || []).filter(w => w >= thisWeek);
 /* sowing and planting still to do in a week you're away */
 const awayJobs = () => awayLeft().length ? allJobs().filter(j => !j.done && !j.p.existing && (j.key === "sow" || j.key === "plant") && j.week >= thisWeek && isAway(j.week)).sort(byDate) : [];
-/* weeks away one after another, as one trip */
-function awayRuns(){ const out = []; awayLeft().sort().forEach(w => { const r = out[out.length - 1]; if(r && addWeeks(r.to, 1) === w){ r.to = w; r.weeks.push(w); } else out.push({from:w, to:w, weeks:[w]}); }); return out; }
+/* weeks one after another, as one trip (or one stretch with more time) */
+function awayRuns(list){ const out = []; (list || awayLeft()).slice().sort().forEach(w => { const r = out[out.length - 1]; if(r && addWeeks(r.to, 1) === w){ r.to = w; r.weeks.push(w); } else out.push({from:w, to:w, weeks:[w]}); }); return out; }
 const runTxt = r => fmt(r.from) + " to " + fmt(addDays(r.to, 6));
-function awayLine(){
-  const el = $("#aw-line"), b = $('#sheet [data-act="away-plan"]'), n = awayJobs().length; if(!el) return;
-  el.hidden = !awayLeft().length; b.hidden = !n; b.textContent = n === 1 ? "Move this job" : "Move " + n + " jobs";
-  el.textContent = n ? plural(n, "sowing or planting job falls", "sowing and planting jobs fall") + " in " + (awayLeft().length === 1 ? "that week." : "those weeks.") : "No sowing or planting falls in " + (awayLeft().length === 1 ? "that week." : "those weeks.");
+/* the sheet's foot: what falls in the weeks picked, or could move into them, and the button that moves it */
+function weeksLine(){
+  const el = $("#aw-line"), away = ED.kind === "away", b = $('#sheet [data-act="' + ED.kind + '-plan"]'), ws = away ? awayLeft() : freeLeft(), n = away ? awayJobs().length : planIntoFreeWeeks(true), those = ws.length === 1 ? "that week" : "those weeks"; if(!el) return;
+  el.hidden = !ws.length; b.hidden = !n; b.textContent = "Move " + (n === 1 ? "it" : plural(n, away ? "job" : "sowing"));
+  el.textContent = away ? (n ? plural(n, "sowing or planting job falls", "sowing and planting jobs fall") + " in " + those + "." : "No sowing or planting falls in " + those + ".") : n ? plural(n, "sowing") + " from the weeks nearby can move into " + those + "." : "There’s nothing nearby to move into " + those + ".";
 }
+/* little and often: would week w already have another sowing of this crop and variety, from a different week to this one? */
+function twinAt(q, w){ const cur = monday(datesOf(q).sow); return P.plants.some(x => { if(x === q || x.crop !== q.crop || (x.variety || "") !== (q.variety || "") || x.existing) return false; const sw = monday(datesOf(x).sow); return sw === w && sw !== cur; }); }
 /* find the nearest dates that keep a sowing and its planting out of your weeks away. What's already sown stays sown, and waits in its
    modules or goes out a little early. Later is better than the week before you go, when nobody's there to water it in.
    Nothing that would clash, risk a frost or overfill the trays. Leaves the sowing on its new dates (or as it was, if keep is false). */
@@ -1371,7 +1374,7 @@ function awayShift(q, keep){
   const c = CROP[q.crop], done = q.done || {}, d = datesOf(q), sw = monday(d.sow), pw = d.plant ? monday(d.plant) : null, was = {dates:q.dates, month:q.month, half:q.half, yr:q.yr, pin:q.pin};
   const fixed = !!done.sow || sw < thisWeek, bad = () => [clashes(q).length, checks(q).length], b0 = bad(), rush = w => isAway(addWeeks(w, 1)) ? 1.5 : 0, tries = [];
   (fixed ? [0] : [0, 1, -1, 2, -2, 3, -3, 4, -4]).forEach(a => [0, 1, -1, 2, 3].forEach(b => { if(b && (!pw || done.plant)) return; if(a || b) tries.push([a, b, Math.abs(a) + Math.abs(b) * 1.3 + (a ? rush(addWeeks(sw, a)) : 0)]); }));
-  tries.forEach(t => { if(t[1]) t[2] += rush(addWeeks(pw, t[0] + t[1])); });
+  const twin = {}; tries.forEach(t => { if(t[1]) t[2] += rush(addWeeks(pw, t[0] + t[1])); if(t[0]){ if(!(t[0] in twin)) twin[t[0]] = twinAt(q, addWeeks(sw, t[0])); if(twin[t[0]]) t[2] += 1.5; } });
   for(const [a, b] of tries.sort((x, y) => x[2] - y[2])){
     const s2 = addWeeks(sw, a); if(!fixed && (s2 < thisWeek || isAway(s2) || (a && monthOf(s2) !== monthOf(sw) && !sowOK(c, monthOf(s2))))) continue;
     q.dates = Object.assign({}, was.dates || {}); delete q.dates.harvest; delete q.dates.clear;
@@ -1417,17 +1420,25 @@ function awaySet(){
   return '<p class="small" style="margin-bottom:10px">' + (rs.length ? "You’re away " + esc(rs.map(runTxt).join(", ")) + "." : "Tell the planner when you’ll be on holiday. It can move sowing and planting to weeks you’re here, and reminds you what to do before you go.") + (n ? " " + plural(n, "sowing or planting job still falls", "sowing and planting jobs still fall") + " then." : "") + "</p>" +
     '<div class="row"><button class="btn small" data-act="away-weeks">' + (rs.length ? "Change the weeks" : "Choose weeks") + "</button>" + (n ? '<button class="btn small primary" data-act="away-plan">Move these jobs</button>' : "") + "</div>";
 }
-/* move each sowing (or planting from sets) not yet done to the nearest free week within three weeks, keeping to its sowing months, without clashes */
-function planIntoFreeWeeks(){
-  const free = (P.freeWeeks || []).filter(w => w >= thisWeek).sort(); let moved = 0;
-  if(!free.length) return 0;
-  P.plants.forEach(q => { if(q.existing || started(q)) return; const c = CROP[q.crop], d = datesOf(q), key = "sow", cur = monday(d.sow); if(cur < thisWeek || free.includes(cur)) return;
-    const best = free.map(w => [w, Math.abs(daysBetween(cur, w))]).filter(x => x[1] <= 21 && sowOK(c, monthOf(x[0]))).sort((a, z) => a[1] - z[1])[0]; if(!best) return;
-    const t = JSON.parse(JSON.stringify(q)); t.dates = Object.assign({}, t.dates || {}); delete t.dates.plant; delete t.dates.harvest; delete t.dates.clear; t.dates[key] = best[0];
-    if(bedById(q.bed) && clashes(t).length) return;
-    { const pl = datesOf(t).plant; if(pl && isAway(monday(pl))) return; }
-    Object.assign(q, {dates:t.dates, pin:true, month:monthOf(best[0]), half:parse(best[0]).getDate() > 15 ? "b" : "a", yr:parse(best[0]).getFullYear() - P.year}); moved++; });
-  return moved;
+function moreSet(){
+  const rs = awayRuns(freeLeft()), n = planIntoFreeWeeks(true);
+  return '<p class="small" style="margin-bottom:10px">' + (rs.length ? "You have more time " + esc(rs.map(runTxt).join(", ")) + "." : "A week off, or a quiet weekend? Tell the planner, and it can gather nearby sowings into those weeks, so you do a big batch at once.") + (n ? " " + plural(n, "sowing") + " from the weeks nearby can move then." : "") + "</p>" +
+    '<div class="row"><button class="btn small" data-act="free-weeks">' + (rs.length ? "Change the weeks" : "Choose weeks") + "</button>" + (n ? '<button class="btn small primary" data-act="free-plan">' + (n === 1 ? "Move it" : "Move these sowings") + "</button>" : "") + "</div>";
+}
+/* move each sowing (or planting from sets) not yet done to the nearest week with more time, up to three weeks either way, keeping to its
+   sowing months. Like weeks away: nothing that would clash, risk a frost or overfill the trays. count = only say how many could move */
+function planIntoFreeWeeks(count){
+  const free = freeLeft(), was = []; if(!free.length) return 0;
+  const bad = q => [clashes(q).length, checks(q).length], from = {}; P.plants.forEach(q => { from[q.id] = monday(datesOf(q).sow); });
+  /* sowings of one crop meant for different weeks stay in different weeks */
+  const twin = (q, w, cur) => P.plants.some(x => x !== q && x.crop === q.crop && (x.variety || "") === (q.variety || "") && !x.existing && from[x.id] !== cur && monday(datesOf(x).sow) === w);
+  P.plants.forEach(q => { if(q.existing || started(q)) return; const c = CROP[q.crop], cur = monday(datesOf(q).sow); if(cur < thisWeek || free.includes(cur)) return;
+    const near = free.map(w => [w, Math.abs(daysBetween(cur, w))]).filter(x => x[1] <= 21 && sowOK(c, monthOf(x[0]))).sort((a, z) => a[1] - z[1]); if(!near.length) return;
+    const o = {dates:q.dates, month:q.month, half:q.half, yr:q.yr, pin:q.pin}, b0 = bad(q);
+    for(const [w] of near){ if(twin(q, w, cur)) continue; Object.assign(q, {dates:{sow:w}, pin:true, month:monthOf(w), half:parse(w).getDate() > 15 ? "b" : "a", yr:parse(w).getFullYear() - P.year});
+      const pl = datesOf(q).plant, b1 = bad(q); if(!(pl && isAway(monday(pl))) && b1[0] <= b0[0] && b1[1] <= b0[1]){ was.push([q, o]); return; } Object.assign(q, o); } });
+  if(count) was.reverse().forEach(([q, o]) => Object.assign(q, o));
+  return was.length;
 }
 function seasonMonths(){ const out = []; for(let i = 0; i < 15; i++){ const m = (9 + i) % 12, y = P.year - 1 + Math.floor((9 + i) / 12); out.push({y, m, d:y + "-" + pad(m + 1) + "-15"}); } return out; }
 function bedCard(b, sel, x, ms){
@@ -1762,8 +1773,8 @@ function splash(){
   el.addEventListener("click", end); document.addEventListener("keydown", end);
   setTimeout(end, 3300);
 }
-/* "Away: weeks of 5, 12 Jul" on a month's card */
-function awayIn(y, name){ const i = MONTH.indexOf(name), ws = i < 0 ? [] : (P.away || []).filter(w => w.slice(0, 7) === y + "-" + pad(i + 1)); return ws.length ? '<p class="small muted away-in">You’re away: week' + (ws.length > 1 ? "s" : "") + " of " + ws.map(fmt).join(", ") + "</p>" : ""; }
+/* "You’re away: weeks of 5 Jul, 12 Jul" and "More time: …" on a month's card */
+function awayIn(y, name){ const i = MONTH.indexOf(name), line = (list, t) => { const ws = i < 0 ? [] : (list || []).filter(w => w.slice(0, 7) === y + "-" + pad(i + 1)); return ws.length ? '<p class="small muted away-in">' + t + ": week" + (ws.length > 1 ? "s" : "") + " of " + ws.map(fmt).join(", ") + "</p>" : ""; }; return line(P.away, "You’re away") + line(P.freeWeeks, "More time"); }
 function viewCalendar(){
   const y = P.year, ps = P.plants.slice().sort((a, b) => datesOf(a).sow < datesOf(b).sow ? -1 : 1);
   const hIdx = s => { const d = parse(s); if(d.getFullYear() < y) return -1; if(d.getFullYear() > y) return 24; return d.getMonth() * 2 + (d.getDate() > 15 ? 1 : 0); };
@@ -1811,6 +1822,7 @@ function viewPlan(){
     set("open", "Which page opens first", "When you come back to the planner on this device", openOn()[1], '<div class="chips" role="group" aria-label="Which page opens first">' + OPENS.map(t => '<button class="chip" data-act="open-on" data-v="' + t[0] + '" aria-pressed="' + (openOn()[0] === t[0]) + '">' + t[1] + "</button>").join("") + "</div>") +
     '<h3 class="set-g">How you grow</h3>' +
     set("away", "Weeks you’re away", "So no sowing or planting lands on your holidays", awayLeft().length ? plural(awayLeft().length, "week") : "None", awaySet()) +
+    set("more", "Weeks you have more time", "To do a big batch of sowing in one go", freeLeft().length ? plural(freeLeft().length, "week") : "None", moreSet()) +
     set("frost", "Your frost dates", "These set every sowing time", fmt(P.lf) + " · " + fmt(P.ff), '<div class="card"><h3>Frost dates</h3><p class="small muted" style="margin:4px 0 10px">' + (reg ? esc(reg[1]) + ". " : "") + 'Sowing times come from Huw Richards’ and Real Seeds’ calendars (west Wales, last frost about 1 May) and move earlier or later with your frost dates.</p><div class="grid2"><div class="field"><label for="s-lf">Last spring frost (average)</label><input type="date" id="s-lf" value="' + P.lf + '"></div><div class="field"><label for="s-ff">First autumn frost (average)</label><input type="date" id="s-ff" value="' + P.ff + '"></div></div><button class="btn small" data-act="region">Pick my area instead</button></div>' + "") +
     set("indoors", "Greenhouse or windowsill", "Somewhere to start seeds early, under cover", coverWords(), '<p class="small muted" style="margin-bottom:10px">Can you sow in modules somewhere sheltered in late winter? Then lettuce, peas, onions and brassicas can start weeks before the outdoor sowing time.</p>' + indoorsHTML()) +
     set("extra", "Growing a bit extra", "In case of slugs, bad weather or a poor crop", (EXTRAS.find(x => x[0] === extraOf()) || EXTRAS[1])[1], '<div class="seg" role="group" aria-label="How much extra to grow">' + EXTRAS.map(x => '<button data-act="extra" data-n="' + x[0] + '" aria-pressed="' + (x[0] === extraOf()) + '">' + x[1] + "</button>").join("") + '</div><p class="small muted" style="margin-top:8px">“A little” plans a fifth more than you’d eat, and “Plenty” two fifths more. Every crop’s amount changes to match. Sowings you’ve moved or started stay as they are.</p>') +
@@ -2939,7 +2951,7 @@ document.addEventListener("click", e => {
     "fw-toggle": () => weekToggle(el),
     "away-plan": () => { const n0 = awayJobs().length, can = new Set(awayJobs().map(j => j.p.id)).size - awayStuck().length; closeSheet(); if(!can){ render(); toast(n0 ? "There’s no other good week nearby for " + (n0 === 1 ? "it" : "them") + ", so nothing’s moved" : "No sowing or planting falls in those weeks"); return; }
       change(() => planRoundAway(), null); const left = awayJobs().length; toast(plural(n0 - left, "job") + " moved to weeks you’re here" + (left ? ". " + left + " had no other good week nearby" : ""), true); },
-    "free-plan": () => { if(!(P.freeWeeks || []).some(w => w >= thisWeek)){ toast("Tap a week or two first"); return; } let n = 0; closeSheet(); change(() => { n = planIntoFreeWeeks(); }, null); toast(n ? plural(n, "sowing") + " moved into your free weeks" : "Nothing needed moving: no sowings within three weeks of your free weeks", !!n); },
+    "free-plan": () => { const n = planIntoFreeWeeks(true); closeSheet(); if(!n){ render(); toast("Nothing to move: no sowings near those weeks"); return; } change(() => planIntoFreeWeeks(), null); toast(plural(n, "sowing") + " moved to when you have more time", true); },
     about: () => toCard("about"), privacy: () => toCard("privacy"),
     "count-off": () => { setSeen("off"); render(); toast("This device won’t be counted"); },
     "count-on": () => { setSeen(utcDay()); render(); toast("This device will be counted again from tomorrow"); },

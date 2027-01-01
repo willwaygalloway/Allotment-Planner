@@ -1206,6 +1206,6 @@ body:has(.wk-foot) .toast{bottom:calc(144px + env(safe-area-inset-bottom))}
 .away-card .card-h{flex-wrap:nowrap;align-items:flex-start}.away-card .card-h .btn{flex:none}
 #aw-line{flex:1 0 100%;margin:0}
 .away-card .week-ideas{margin:4px 0 10px}
-.away-in{margin:-4px 0 8px}
+.away-in{margin:-4px 0 8px}.away-in+.away-in{margin-top:-6px}
 .pr-cal-g span.aw{background:#E3ECF5;border-radius:1mm}.pr-cal-g span.aw.s{background:#7DB46F;border-radius:50%}
 .pr-key i.aw{background:#E3ECF5;border:.6pt solid #9DB6CF}

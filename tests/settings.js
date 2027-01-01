@@ -1,5 +1,5 @@
 /* Settings, and the autumn dates: feet or metres, text size, the opening picture, growing a bit extra, counting visits,
-   which page opens first, weeks you're away;
+   which page opens first, weeks you're away, weeks with more time;
    autumn sowings that go in earlier where autumn comes early; plans saved before that was put right.
    Run with the site served on :8766 (python3 -m http.server 8766). */
 const {chromium} = require("playwright"); const {onboard, setting} = require("./helpers.js"); const OUT = __dirname + "/shots"; require("fs").mkdirSync(OUT, {recursive:true});
@@ -65,6 +65,15 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
       await p.tap('.nav [data-view="todo"]'); await p.tap('[data-act="free-weeks"]'); await p.tap('[data-act="fw-toggle"][data-w="' + wk.a + '"]', 100); let P = await p.P(); ok(P.freeWeeks.includes(wk.a) && !P.away.includes(wk.a), "a week is free or away, not both");
       await p.tap('#sheet .btn[data-act="close"]'); await p.tap('[data-act="away-weeks"]'); await p.tap('[data-act="fw-toggle"][data-w="' + wk.a + '"]', 100); P = await p.P(); ok(!P.freeWeeks.includes(wk.a) && P.away.includes(wk.a), "and the other way round"); await p.tap('#sheet .btn[data-act="close"]');
       ok(/away/.test(await p.textContent(".yearstrip .ys-key")), "the year on This week shows weeks away"); await p.tap('.yearstrip .ys-m >> nth=5'); await p.goBack(); await p.waitForTimeout(300); await end(p);
+    },
+    async () => { /* weeks with more time: a batch of sowing gathered into them, from Settings */
+      const p = await open({date:"2027-03-10"}); await onboard(p, {beds:8, crops:crops.concat(["courgettes", "beetroot", "peas", "bean-bush"])}); const S = '[data-keep="set-more"]';
+      const look = () => p.evaluate(() => { const A = window.__plan, P = A.P; return {inn:P.plants.filter(q => (P.freeWeeks || []).includes(A.datesOf(q).sow)).length, bad:P.plants.reduce((n, q) => n + A.checks(q).length, 0), sow:JSON.stringify(P.plants.map(q => [q.id, A.datesOf(q).sow]))}; });
+      await setting(p, "more"); ok(/Weeks you have more time/.test(await p.textContent(S)) && /None/.test(await p.textContent(S + " .set-v")), "Settings has Weeks you have more time"); await p.tap(S + ' [data-act="free-weeks"]'); ok(/Weeks you have more time/.test(await p.textContent("#sheet")) && !(await p.isVisible('#sheet [data-act="free-plan"]')), "nothing to move until a week's picked");
+      await p.tap('[data-act="fw-toggle"][data-w="2027-04-12"]', 100); await p.tap('[data-act="fw-toggle"][data-w="2027-05-17"]', 100); const t = await p.textContent("#aw-line"), n = +(/\d+/.exec(t) || [0])[0], a = await look(); await p.screenshot({path:OUT + "/more-sheet.png"}); ok(n >= 2 && /can move into those weeks/.test(t), "it says how many sowings could move: " + t);
+      await p.tap('#sheet [data-act="free-plan"]', 500); const b = await look(); ok(b.inn === a.inn + n && b.bad <= a.bad, "and moves just those (" + a.inn + " → " + b.inn + " sowings in them), with no new warnings (" + a.bad + " → " + b.bad + ")"); ok(/2 weeks/.test(await p.textContent(S + " .set-v")) && !(await p.isVisible(S + ' [data-act="free-plan"]')), "then there's nothing left to move"); await p.screenshot({path:OUT + "/set-more.png"});
+      await p.click('#toast [data-act="undo"]'); await p.waitForTimeout(300); ok((await look()).sow === a.sow && (await p.P()).freeWeeks.length === 2, "Undo puts them back, and keeps the weeks"); await p.tap(S + ' [data-act="free-plan"]', 500); ok((await look()).sow === b.sow, "Settings can move them too");
+      await p.tap('.nav [data-view="todo"]'); ok(/more time/.test(await p.textContent(".yearstrip .ys-key")) && /More time \(2\)/.test(await p.textContent(".yearstrip")), "the year on This week shows them"); await end(p);
     },
     async () => { /* weeks away as they come round: what's started, before you go, while you're away, the weekly reminder */
       const p = await open({date:"2027-06-30"}); await onboard(p, {beds:8, crops:crops.concat(["courgettes", "beetroot"])}); const wk = d => p.evaluate(n => { const x = new Date(); x.setDate(x.getDate() - (x.getDay() + 6) % 7 + n * 7); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); }, d);

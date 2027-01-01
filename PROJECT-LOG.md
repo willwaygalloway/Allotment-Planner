@@ -225,3 +225,11 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
   - Which page opens first: This week, My plot, Crops or My plan, chosen on each device.
 - **Live?** On the trial. Waiting for the owner's OK to go live.
 - **Learnt:** 180 made-up trips, in three areas at four times of year, showed what a few hand-picked ones wouldn't: every holiday of up to three weeks could be planned round, and only six-week trips left a job stuck.
+
+### 1 Jan: weeks you have more time (trial)
+- **Asked:** a way to say which weeks you have more time available.
+- **Done:**
+  - This half existed, as "Pick weeks when you've time to spare" under the year on This week. It's now called "Weeks you have more time", and is in Settings as well, beside Weeks you're away. It says how many sowings could move before you tap Move.
+  - Gathering sowings into a week is more careful: no frost risk and no overfilled seed trays (it only looked for clashes in the beds before), and crops sown little and often stay spread out.
+- **Live?** On the trial, with the two settings above. Waiting for the owner's OK to go live.
+- **Learnt:** if the owner asks for something that's already there, it's hidden or badly named. Fix that as well as answering.
