@@ -144,3 +144,9 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
 - **Still open:** which one to build.
 - **Live?** No. Nothing in the app has changed.
 - **Learnt:** drawing beds to true scale is what makes the phone map hard to use. Each bed is only 37 pixels wide, too small to name its crops, and the map starts more than halfway down the screen.
+
+### The plot map on phones: what was decided
+- **Decided:** tiles are the default on a phone; tapping one opens "walk the plot" at that bed. The plot to scale is made on a computer and shows on the phone afterwards. Changing the tiles on a phone prompts for the matching change on the computer.
+- **Done:** wrote it up in `docs/superpowers/specs/2027-01-01-phone-plot-design.md`, waiting for the owner's OK.
+- **Live?** No.
+- **Learnt:** a plan stays on one device until syncing is switched on, so "do this on your computer" has to offer syncing too, or people will find an empty plan there.
