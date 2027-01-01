@@ -985,14 +985,15 @@ body.splashing{overflow:hidden}
 .ys-m{appearance:none;border:0;background:var(--sheet-2);border-radius:6px;height:100%;padding:0 0 16px;position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;cursor:pointer;color:var(--ink-3)}
 .ys-m.pick{background:var(--leaf-soft)}
 .ys-m i{display:block;width:60%;background:var(--leaf);border-radius:3px 3px 0 0;min-height:0}
-.ys-m em{position:absolute;top:1px;left:0;right:0;font-style:normal;color:#C27A2C;font-size:20px;line-height:.8;letter-spacing:-1px;font-weight:700}
+.ys-m em{position:absolute;top:4px;left:0;right:0;display:flex;flex-wrap:wrap;justify-content:center;gap:2px;font-style:normal}
+.ys-m em i,.ys-key .k-wk{width:6px;height:6px;flex:none;border-radius:50%;background:#C27A2C;box-sizing:border-box}
+.ys-m em i.aw,.ys-key .k-wk.aw{border-radius:1px;background:var(--away)}
 .ys-m small{position:absolute;bottom:1px;left:0;right:0;font-size:11px}
 .ys-m.now small{color:var(--ink);font-weight:700}
 .ys-today{position:absolute;top:-6px;bottom:-2px;width:2px;background:#C8442F;border-radius:2px;pointer-events:none}
 .ys-key{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0}
 .ys-key span{display:inline-flex;align-items:center;gap:5px}
 .ys-key i{display:inline-block;width:12px;height:10px;border-radius:2px}.ys-key .k-jobs{background:var(--leaf)}.ys-key .k-pick{background:var(--leaf-soft);border:1px solid var(--rule-2)}
-.ys-key em{font-style:normal;color:var(--timber)}
 .later-btn{margin-left:auto;flex:none;min-height:36px;padding:6px 10px;font-size:13px}
 .fw-grid{display:flex;flex-direction:column;gap:10px}
 .fw-m{display:grid;grid-template-columns:54px 1fr;gap:8px;align-items:start}
@@ -1197,3 +1198,14 @@ body:has(.wk-foot) .toast{bottom:calc(144px + env(safe-area-inset-bottom))}
 .set-g{font-size:17px;margin:20px 0 8px;color:var(--ink-2)}.set-h+.set-g{margin-top:4px}
 [data-text="large"] #main,[data-text="large"] .sheet-h,[data-text="large"] #sheet-body,[data-text="large"] .sheet>.foot{zoom:1.12}
 [data-text="largest"] #main,[data-text="largest"] .sheet-h,[data-text="largest"] #sheet-body,[data-text="largest"] .sheet>.foot{zoom:1.25}
+
+/* ---- v33: weeks away, and which page opens first ---- */
+:root{--away:#3F6FA3}
+[data-look="soil"]{--away:#8FB8E0}
+.ys-key i.k-wk{width:8px;height:8px;border-radius:50%}.ys-key i.k-wk.aw{border-radius:2px}
+.away-card .card-h{flex-wrap:nowrap;align-items:flex-start}.away-card .card-h .btn{flex:none}
+#aw-line{flex:1 0 100%;margin:0}
+.away-card .week-ideas{margin:4px 0 10px}
+.away-in{margin:-4px 0 8px}
+.pr-cal-g span.aw{background:#E3ECF5;border-radius:1mm}.pr-cal-g span.aw.s{background:#7DB46F;border-radius:50%}
+.pr-key i.aw{background:#E3ECF5;border:.6pt solid #9DB6CF}

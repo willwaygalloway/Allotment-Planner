@@ -48,5 +48,9 @@ Each story says which part of the app serves it.
     so that I can get straight to planning.
     *"Grown for years? Set it up your way" on the opening page, or an empty plan.*
 
+12. **As someone going on holiday**, I want sowing and planting moved to weeks I'm home,
+    so that nothing is missed or dries out while I'm away.
+    *Weeks you're away, under the year on This week and in My plan › Settings; a reminder the week before.*
+
 Partly done: **as a balcony grower**, I want to plan pots instead of beds, so that the app works for my space.
 *"A couple of large pots or growbags" in the first visit; fuller pot planning is still to come.*

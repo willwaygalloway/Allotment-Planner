@@ -216,3 +216,12 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
   - The site has one visitor count: our own. Cloudflare's stays off.
 - **Live?** Yes, on `main`, with the owner's OK.
 - **Learnt:** a date rule that looks right in one place can be backwards in another. The guide's dates come from west Wales, where this rule changes nothing, so it only showed in the Highlands and Cornwall. Check both ends of the country.
+
+### 1 Jan: weeks you're away, and which page opens first (trial)
+- **Asked:** add the two settings suggested last time: weeks you're away, and which page opens first.
+- **Done:**
+  - Weeks you're away: pick them from This week or Settings. The planner moves sowing and planting to weeks you're here, but only when you tap Move, and never into a clash or a frost. Seedlings already sown wait in their modules until you're back.
+  - The week before a trip, This week lists what to pick and what needs watering. Weeks away also show on the year chart, the calendar, the printed months and the weekly reminder.
+  - Which page opens first: This week, My plot, Crops or My plan, chosen on each device.
+- **Live?** On the trial. Waiting for the owner's OK to go live.
+- **Learnt:** 180 made-up trips, in three areas at four times of year, showed what a few hand-picked ones wouldn't: every holiday of up to three weeks could be planned round, and only six-week trips left a job stuck.
