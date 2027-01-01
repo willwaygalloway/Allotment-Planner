@@ -233,3 +233,9 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
   - Gathering sowings into a week is more careful: no frost risk and no overfilled seed trays (it only looked for clashes in the beds before), and crops sown little and often stay spread out.
 - **Live?** Trial first, then live the same day with the two settings above, with the owner's OK.
 - **Learnt:** if the owner asks for something that's already there, it's hidden or badly named. Fix that as well as answering.
+
+### 1 Jan: three new settings go live
+- **Asked:** put weeks you're away, weeks you have more time, and which page opens first live, and check for errors.
+- **Done:** checked that plans saved by the version before open unchanged, then put them live and ran the tests against the live site. They found no errors. A picture of the live page showed a busy month's bar hiding the marks for weeks away and more time, so the bars now stop below the marks.
+- **Live?** Yes, on `main`, with the owner's OK.
+- **Learnt:** tests passing isn't the same as looking right. Look at a full, busy plan as well as a small one.
