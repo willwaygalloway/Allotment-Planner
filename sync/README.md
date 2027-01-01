@@ -80,3 +80,7 @@ The same Worker collects feedback. Anyone using the planner can send a message f
 - The messages are kept in the `feedback` table (created by `schema.sql`).
 - To read them you need an owner key. Make up a long random one, then store its SHA-256 hash as a Worker secret: in this folder run `npx wrangler secret put OWNER_KEY_HASH` and paste the hash. Never put the key itself in the code.
 - Open the planner once on each of your devices with `#owner=YOUR-KEY` on the end of the address. Settings then shows a **Feedback inbox**.
+
+## Visitor count
+
+The same Worker keeps a daily tally of visits in the `visits` table: one row per site and day, holding totals only (visits, first ever, first this week, first this month, on a phone). Nothing identifies a visitor, and only the owner key can read it. If you set the service up before January 2027, run `schema.sql` again to add the table; it leaves everything else alone.

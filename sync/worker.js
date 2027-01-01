@@ -1,9 +1,10 @@
 /* Allotment Planner sync: a tiny Cloudflare Worker that keeps one plan per sync code,
-   and collects feedback from people trying the planner.
+   collects feedback from people trying the planner, and keeps a daily tally of visits.
    Paste this into a Worker, bind a D1 database as DB, and run schema.sql once (see sync/README.md).
    The code itself is never stored: rows are keyed by its SHA-256 hash, so the database alone can't open a plan.
    Feedback: anyone can send it (POST /feedback); only the owner can read it, with the key whose SHA-256
-   hash is in the OWNER_KEY_HASH secret (sent as the X-Owner-Key header). */
+   hash is in the OWNER_KEY_HASH secret (sent as the X-Owner-Key header).
+   Visits: each device adds one to the day's total (POST /visits). Only totals are kept. */
 const MAX_BYTES = 1_000_000;
 const CODE_RE = /^[a-z0-9]{24,64}$/;
 const KINDS = ["bug", "idea", "comment", "print"];
@@ -20,6 +21,7 @@ export default {
     const url = new URL(req.url);
     if(url.pathname === "/" ) return json({ok:true, app:"allotment-sync"});
     if(url.pathname === "/feedback" || url.pathname.startsWith("/feedback/")) return feedback(req, env, url, json);
+    if(url.pathname === "/visits") return visits(req, env, json, allowed.includes("*") || allowed.includes(from) ? from : "");
     const m = /^\/plan\/([^/]+)$/.exec(url.pathname);
     if(!m || !CODE_RE.test(m[1])) return json({error:"not found"}, 404);
     const key = await sha256(m[1]);
@@ -94,5 +96,27 @@ async function feedback(req, env, url, json){
     return r.meta.changes ? json({ok:true}) : json({error:"not found"}, 404);
   }
   return json({error:"method not allowed"}, 405);
+}
+
+/* ---------- visits ----------
+   The planner sends this once a day from each device. It says only whether it's that device's first
+   visit ever, this week and this month (the device works that out itself) and whether it's a phone.
+   No address, code or device is stored, so the totals can't be traced back to anyone. */
+const ROBOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit/i;
+async function visits(req, env, json, from){
+  let site = ""; try{ site = new URL(from).host; }catch(e){}
+  if(!site) return json({error:"not allowed"}, 403);
+  if(req.method === "POST"){
+    const text = await req.text(); if(text.length > 200) return json({error:"too big"}, 413);
+    let b; try{ b = JSON.parse(text); }catch(e){ return json({error:"bad json"}, 400); }
+    if(!b || ROBOT.test(req.headers.get("User-Agent") || "")) return json({ok:true});
+    const f = b.fresh ? 1 : 0, w = f || b.week ? 1 : 0, m = f || b.month ? 1 : 0;
+    await env.DB.prepare("INSERT INTO visits (site, day, n, fresh, week, month, phone) VALUES (?, ?, 1, ?, ?, ?, ?) ON CONFLICT(site, day) DO UPDATE SET n = n + 1, fresh = fresh + excluded.fresh, week = week + excluded.week, month = month + excluded.month, phone = phone + excluded.phone").bind(site, new Date().toISOString().slice(0, 10), f, w, m, b.phone ? 1 : 0).run();
+    return json({ok:true});
+  }
+  if(!(await isOwner(req, env))) return json({error:"not allowed"}, 403);
+  if(req.method !== "GET") return json({error:"method not allowed"}, 405);
+  const r = await env.DB.prepare("SELECT day, n, fresh, week, month, phone FROM visits WHERE site = ? ORDER BY day DESC LIMIT 800").bind(site).all();
+  return json({site, days:r.results || []});
 }
 function safeJSON(t){ try{ return JSON.parse(t || "{}"); }catch(e){ return {}; } }

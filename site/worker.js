@@ -18,7 +18,7 @@ export default {
       url.protocol = "https:"; if(host) url.hostname = host; url.port = "";
       return Response.redirect(url.toString(), 301);
     }
-    const page = (body, status, type) => new Response(req.method === "HEAD" ? null : body, {status, headers:secure(new Headers({"Content-Type":type || "text/html; charset=utf-8", "Cache-Control":"no-cache"}), url.pathname, connect)});
+    const page = (body, status, type) => new Response(req.method === "HEAD" ? null : body, {status, headers:secure(new Headers({"Content-Type":type || "text/html; charset=utf-8", "Cache-Control":"no-cache, no-transform"}), url.pathname, connect)});
     if(req.method !== "GET" && req.method !== "HEAD"){ const r = page("Not allowed", 405, "text/plain; charset=utf-8"); r.headers.set("Allow", "GET, HEAD"); return r; }
     if(HIDDEN.test(url.pathname)) return page(MISSING, 404);
     const up = String(env.UPSTREAM || "").replace(/\/+$/, "");
@@ -35,7 +35,9 @@ export default {
     if(loc){ const to = new URL(loc, up + url.pathname); if(to.href.startsWith(up + "/")) h.set("Location", to.href.slice(up.length)); }
     /* browsers check for a newer copy every time (cheap: GitHub answers "not changed"), so updates show at once; fonts keep */
     const ext = (url.pathname.match(/\.([a-z0-9]+)$/i) || [0, ""])[1].toLowerCase();
-    h.set("Cache-Control", ext === "woff2" ? "public, max-age=31536000, immutable" : "no-cache");
+    /* "no-transform" on the pages themselves stops Cloudflare adding its own visitor-counting script to them */
+    const html = /^text\/html/i.test(h.get("Content-Type") || "") || ext === "html" || ext === "";
+    h.set("Cache-Control", ext === "woff2" ? "public, max-age=31536000, immutable" : html ? "no-cache, no-transform" : "no-cache");
     ["expires", "age"].forEach(k => h.delete(k));
     secure(h, url.pathname, connect);
     return res;
