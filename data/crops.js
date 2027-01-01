@@ -241,6 +241,14 @@ const FOLLOWS = {"potato-early":["leeks","lettuce","beetroot"], "potato-second":
 /* Dowding: these are best sown at particular times rather than all season */
 const TIMING = {"lettuce":"Dowding finds spring and early-summer sowings do best; late-summer sowings are prone to mildew.", "spinach":"Spring sowings bolt in summer. A late-August sowing gives leaves through autumn and winter (Dowding).", "fennel":"A late-July sowing makes better bulbs than spring sowings, which tend to bolt (Dowding).", "peas":"Spring sowings crop best; summer sowings tend to mildew (Dowding).", "bean-broad":"Best sown in spring, or in late autumn to overwinter.", "spring-onion":"Spring sowings do best (Dowding).", "chicory":"Sow in late summer for autumn and winter leaves.", "rocket":"Late-summer sowings last longest; spring ones flower fast."};
 CROPS.forEach(c => { const g = GUIDE[c.id] || {level:"try", eat:[200,1,10,2], keep:0}; c.level = g.level; c.eat = g.eat; c.keep = g.keep; if(g.succ){ c.succ = g.succ; c.sowings = g.sowings; } else if(c.succ){ c.sowings = 3; } c.follows = FOLLOWS[c.id] || []; c.timing = TIMING[c.id] || ""; });
+/* well-known potatoes, so a list that says "Charlotte" or "King Edward" lands on the right kind */
+const POTATOES = [
+  ["potato-early", ["Red Duke of York", "Duke of York", "Arran Pilot", "Pentland Javelin", "Maris Bard", "Lady Christl", "Sharpe’s Express", "Jersey Royal", "Casablanca", "Epicure", "Home Guard", "Foremost"]],
+  ["potato-second", ["Charlotte", "Kestrel", "Maris Peer", "Estima", "Wilja", "British Queen", "Jazzy", "Ratte", "Nadine"]],
+  ["potato-main", ["King Edward", "Maris Piper", "Desiree", "Pink Fir Apple", "Sarpo Mira", "Sarpo Axona", "Kerr’s Pink", "Golden Wonder", "Pentland Crown", "Pentland Dell", "Setanta", "Markies"]]
+];
+/* still worth planting after the usual months, when someone starts their plan late (half-months, as in the Real Seeds calendar) */
+const LATE_SOW = {"potato-early":"4a-5a", "potato-second":"4a-5a", "onions-sets":"4a-4b", "shallots":"4a-4b"};
 const LEVELS = [["easy", "Staples & easy to grow", "Start here. Reliable crops that forgive a few mistakes."], ["try", "Worth a try", "A bit more care: steady watering, thinning, or a pest to watch for."], ["skill", "For when you’re confident", "Need warmth, a long season, lots of space or netting against pests."]];
 const FAMILIES = {potatoes:"Potatoes", legumes:"Peas & beans", brassicas:"Cabbage family", roots:"Roots", alliums:"Onion family", solanaceae:"Tomato family", cucurbits:"Squash family", salads:"Salads & leaves", herbs:"Herbs", flowers:"Cut flowers", fruit:"Fruit", other:"Other"};
 const POPULAR = ["lettuce","radish","beetroot","carrots","bean-bush","bean-runner","peas","courgettes","tomatoes","potato-early","onions-sets","garlic","kale","spinach","leeks","chard"];

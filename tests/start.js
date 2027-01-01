@@ -75,10 +75,10 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     await page.click('.nav [data-view="todo"]'); await page.waitForTimeout(500);
     ok(await page.isVisible(".steps-card"), "Getting started is the first list on This week");
     const done0 = await page.$$eval(".gs-list li.done", l => l.length);
-    ok(done0 >= 2, "choosing crops and the seed order count as done (" + done0 + " of 7)");
+    ok(done0 >= 1, "the seed order counts as done (" + done0 + ")");
     await shot("8steps");
-    await page.click('.gs-list [data-act="stock-edit"]'); await page.click('[data-act="stock"][data-t="cd60"][data-d="1"]'); await page.click('#sheet .foot [data-act="close"]'); await page.waitForTimeout(300);
-    ok(await page.$$eval(".gs-list li.done", l => l.length) === done0 + 1, "adding trays ticks itself off");
+    await page.click('.gs-list [data-act="beds-edit"]'); await page.waitForTimeout(300); await page.click('#sheet [data-act="beds-done"]'); await page.waitForTimeout(400);
+    ok(await page.$$eval(".gs-list li.done", l => l.length) === done0 + 1, "looking over the beds ticks itself off");
     await page.check('[data-gs="remind"]'); await page.waitForTimeout(250);
     ok(await page.$$eval(".gs-list li.done", l => l.length) === done0 + 2, "a step can be ticked off by hand too");
     await page.click('[data-act="steps-hide"]'); await page.waitForTimeout(300);

@@ -1152,3 +1152,25 @@ body:has(.wk-foot) .toast{bottom:calc(144px + env(safe-area-inset-bottom))}
 .seg button[aria-pressed="true"]{color:var(--leaf-ink)}
 @media (max-width:759.98px){.hero:has(.ps-step){flex-wrap:nowrap}.hero:has(.ps-step) h1{font-size:25px}.ps-now{min-width:68px}}
 @media (max-width:359.98px){.hero:has(.ps-step){flex-wrap:wrap}}
+/* v30: the first visit on small phones, crops waiting for beds, feet or metres, and lines left out of a list */
+@media (max-width:759.98px){.ob-deck{min-height:calc(100vh - 80px);min-height:calc(100dvh - 80px)}}
+.ob-deck .ob-foot{position:static}
+.ob-q h1:focus-visible,.ob-done h1:focus-visible{outline:none}
+.dk-card:focus{outline:none}.dk-card:focus-visible{outline:3px solid var(--frost);outline-offset:2px}
+.dk-txt .dk-fit.late{color:var(--ink-2)}
+@media (max-width:620px) and (max-height:620px){
+  /* a short screen: smaller headings, and the card's picture beside its words */
+  .ob-q,.ob-hello{gap:7px}
+  .ob-q h1{font-size:23px}.ob-deck .ob-why{font-size:15px}
+  .ob-deck .deck{min-height:168px}
+  .dk-card{flex-direction:row}.dk-art{flex:0 0 36%;min-height:0}.dk-art svg{padding:8px}
+  .dk-txt{flex:1;min-width:0;align-self:center;padding:8px 12px}.dk-txt h2{font-size:21px;line-height:1.1}.dk-txt p{font-size:15px;line-height:1.28;margin-top:3px}
+  .dk-acts{margin-top:2px}.ob-deck .ob-foot{padding:0}
+  .ob-hello .hero-art{max-height:17vh}.ob-hello h1{font-size:25px}.ob-hello .ob-lead{font-size:15.5px;line-height:1.35}
+  .ob-ways{gap:7px;margin-top:0}.ob-way{padding:8px 14px}.ob-way b{font-size:18px}.ob-way span{font-size:14.5px}
+}
+@media (max-width:620px) and (max-height:520px){.ob-hello .hero-art{display:none}.ob-deck .ob-why{display:none}.ob-deck .deck{min-height:160px}.ob .ob-top,.ob .ob-top .back-link{min-height:38px}}
+.ob-picks small{opacity:.85}
+.place-card{border-left:5px solid var(--leaf)}.place-card p{margin:4px 0 10px}.wk-place{width:100%;margin-bottom:10px}
+.unit-seg button{min-height:40px}.unit-row{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.own-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}

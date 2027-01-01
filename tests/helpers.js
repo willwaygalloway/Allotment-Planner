@@ -18,7 +18,7 @@ async function onboard(page, o = {}){
   await page.fill('[data-own="crops"]', names.join("\n")); await wait();
   await page.click('[data-act="own-make"]'); await wait(500);
   /* the swipe and question routes leave "what trays have you got" on the to-do list; so does this, for the tests */
-  await page.evaluate(() => { delete window.__plan.P.tick.trays; delete window.__plan.P.tick.beds; });
+  await page.evaluate(() => { delete window.__plan.P.tick.trays; delete window.__plan.P.tick.beds; delete window.__plan.P.tick.prep; });
   await page.click('.nav [data-view="todo"]'); await wait(400);
   /* new plans plan in square metres first; most tests want the crops in beds, as "Put my crops in beds" does */
   if(o.place !== false) await page.evaluate(() => window.__plan.placeNow());

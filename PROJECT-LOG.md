@@ -184,3 +184,16 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
   - My plot says every bed is free, and suggests filling the gaps, before the chosen crops are in beds.
 - **Live?** Nothing to put live. Waiting for the owner to choose which changes to make.
 - **Learnt:** earlier tests mostly started in January, which hid the mid-season problem. Test new visits in several months.
+
+### 1 Jan: what ten made-up growers stumbled on (trial)
+- **Asked:** fix the first six problems from the made-up growers' feedback on the trial site, then do everything on the "worth doing next" list. Leave out windowsill-only growing and community gardens.
+- **Done, the first six:**
+  - Start on any day of the year: every sowing is from today onwards. If it's too late this year, the crop is planned for next year and the planner says so, with a way to say you've already got some growing.
+  - "Next up" on This week names the very next job, even when it's only days away.
+  - Pasted lists are read in everyday words (spuds, toms, sprouts, onion sets), keep every variety on a line, and show what was left out.
+  - On small phones the crop card, its words and its buttons fit on one screen.
+  - Each new question or card is announced to screen readers, and the keyboard carries on from there.
+  - My plot offers "Put my crops in beds" instead of calling every bed free.
+- **Done, worth doing next:** feet as well as metres; Getting started cut from nine items to five or six (fewer for pots, and no map on a phone); strawberries and other fruit say when the first picking comes; cards you can sow now come first; in very cold places hardy crops wait for the thaw.
+- **Live?** Trial only.
+- **Learnt:** checking the list reader against the planner's own crop names found a mistake the everyday names hadn't: "Potatoes, first early" was read as two crops. Try the plainest input as well as the awkward ones.
