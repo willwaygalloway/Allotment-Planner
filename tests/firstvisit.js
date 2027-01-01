@@ -16,36 +16,25 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     await page.goto("http://localhost:8766/"); await page.waitForTimeout(400);
 
     // landing page: a short statement, a picture, two buttons; no tabs yet, no pop-up
-    ok(await page.isVisible(".ob-hello .hero-art") && await page.isVisible('[data-act="ob-next"]') && await page.isVisible('.ob-hello [data-act="example"]'), tag + "the landing page has a picture, Get started and See an example");
+    ok(await page.isVisible(".ob-hello .hero-art") && await page.isVisible('[data-act="ob-start"]') && await page.isVisible('.ob-hello [data-act="example"]'), tag + "the landing page has a picture, the ways to start and an example");
     ok(await page.textContent(".hero-art .ha-pencil") === "Allotment Plan" && await page.textContent("#plan-name") === "Allotment Plan", tag + "branded Allotment Plan, on the plant label and in the top bar");
     ok(await page.$eval(".hero-art .ha-pencil", t => { const a = t.getBoundingClientRect(), l = t.closest("g").querySelector(".ha-label").getBoundingClientRect(); return a.top >= l.top - 1 && a.bottom <= l.bottom + 1 && a.left >= l.left - 1 && a.right <= l.right + 1; }), tag + "the writing sits inside the label");
     ok(!(await page.isVisible(".nav")) && !(await page.$("#sheet")), tag + "no tabs and no pop-up during the first visit");
     await shot("1hello");
 
-    // one question per screen; back goes to the previous question
-    await page.click('[data-act="ob-next"]'); await page.waitForTimeout(200);
-    ok(/grown veg before/.test(await h1()), tag + "the first question: have you grown veg before");
-    await page.click('[data-act="ob-exp"][data-v="new"]'); await page.waitForTimeout(250);
-    ok(/where do you grow/i.test(await h1()), tag + "one tap moves on to the next question");
-    await page.goBack(); await page.waitForTimeout(250);
-    ok(/grown veg before/.test(await h1()), tag + "the back gesture returns to the previous question");
-    await page.click('[data-act="ob-exp"][data-v="new"]'); await page.waitForTimeout(250);
-    await page.click(".ob-top .back-link"); await page.waitForTimeout(250);
-    ok(/grown veg before/.test(await h1()), tag + "and so does the ← Back link");
-    await page.click('[data-act="ob-exp"][data-v="new"]'); await page.waitForTimeout(250);
-    await page.click('[data-act="ob-region"][data-v="south"]'); await page.waitForTimeout(250);
-    ok((await page.$$(".ob h1")).length === 1 && (await page.$$(".ob-dots i.on")).length >= 3, tag + "progress dots show where you are");
-    await page.click('[data-act="ob-next"]'); await page.waitForTimeout(200);
-    await page.click('[data-act="ob-size"][data-v="0"]'); await page.waitForTimeout(250);
-    await page.click('[data-act="ob-ready"][data-v="5"]'); await page.waitForTimeout(250);
-    await page.click('[data-act="ob-aim"][data-a="easy"]'); await page.click('[data-act="ob-next"]'); await page.waitForTimeout(200);
-    await page.click('[data-act="ob-time"][data-v="little"]'); await page.waitForTimeout(250);
-    await page.click('[data-act="ob-people"][data-v="3"]'); await page.waitForTimeout(400);
-    const n = await page.$$eval(".ob-tiles .tile[aria-pressed=true]", t => t.length);
-    ok(n >= 4 && n <= 8, tag + "starter crops come ready-ticked (" + n + ")");
-    await shot("2crops");
-    await page.click('[data-act="ob-make"]'); await page.waitForTimeout(400);
-    ok(/Your plan’s ready/.test(await h1()) && await page.isVisible(".ob-first"), tag + "a clear finish: your plan’s ready, with the first jobs");
+    // one question per screen; back goes to the previous one (tests/onboard.js goes through them all)
+    await page.click('[data-act="ob-start"][data-v="questions"]'); await page.waitForTimeout(350);
+    ok(/where do you grow/i.test(await h1()), tag + "the first question: where do you grow");
+    const ans = async v => { await page.click('.ob-choice[data-v="' + v + '"]'); await page.waitForTimeout(450); };
+    await ans("south"); ok(/How much room/.test(await h1()), tag + "one tap moves on to the next question");
+    const bar = () => page.$eval(".ob-bar", x => +x.getAttribute("aria-valuenow")), b1 = await bar();
+    await page.goBack(); await page.waitForTimeout(350); ok(/where do you grow/i.test(await h1()), tag + "the back gesture returns to the previous question");
+    await ans("south"); await page.click(".ob-top .back-link"); await page.waitForTimeout(350); ok(/where do you grow/i.test(await h1()), tag + "and so does the ← Back link");
+    await ans("south"); await ans("car"); ok((await page.$$(".ob h1")).length === 1 && await bar() > b1, tag + "a bar shows how far through you are");
+    await ans("sill"); await ans("2"); await ans("3");
+    while(await page.$("#dk-card")){ await page.click('[data-act="ob-yes"]'); await page.waitForTimeout(260); }
+    await shot("2crops"); await page.click('[data-act="ob-next"]'); await page.waitForTimeout(400);
+    ok(/Your plan’s started/.test(await h1()) && await page.isVisible(".ob-first"), tag + "a clear finish: your plan’s started, with the first jobs");
     await shot("3done");
 
     // the tour: one card per tab
@@ -99,29 +88,6 @@ const ok = (cond, msg) => { if(!cond){ console.log("FAIL", msg); process.exitCod
     await shot("6week");
     await ctx.close();
   }
-  // skipping, and growing outside the UK
-  { const ctx = await b.newContext(devices["Pixel 7"]); const page = await ctx.newPage();
-    page.on("pageerror", e => errs.push(e.message)); page.on("console", m => { if(m.type() === "error") errs.push(m.text()); });
-    await page.goto("http://localhost:8766/"); await page.waitForTimeout(400);
-    await page.click('[data-act="ob-skipall"]'); await page.waitForTimeout(300);
-    ok(/suggest/.test(await page.textContent("#main h1")) && (await page.$$(".ob-tiles .tile[aria-pressed=true]")).length >= 5, "skip the questions: straight to starter crops");
-    await page.goto("http://localhost:8766/"); await page.evaluate(() => localStorage.clear()); await page.reload(); await page.waitForTimeout(400);
-    await page.click('[data-act="ob-next"]'); await page.waitForTimeout(200);
-    await page.click('[data-act="ob-skip"]'); await page.waitForTimeout(200);
-    ok(/where do you grow/i.test(await page.textContent("#main h1")), "Skip moves past a question");
-    await page.click('[data-act="ob-region"][data-v="intl"]'); await page.waitForTimeout(300);
-    ok(/growing zone/.test(await page.textContent("#main h1")), "somewhere else in the world asks for a growing zone");
-    await page.screenshot({path:OUT + "/v-phone-7zone.png"});
-    await page.click('[data-act="ob-zone"][data-v="6"]'); await page.waitForTimeout(300);
-    const pl = await page.evaluate(() => ({lf:window.__plan.P.lf, region:window.__plan.P.region, zone:window.__plan.P.zone}));
-    ok(pl.region === "intl" && pl.zone === 6 && pl.lf.slice(5) === "04-25", "zone 6 sets a last frost of about 25 April (" + pl.lf + ")");
-    ok(/How many beds/.test(await page.textContent("#main h1")), "then on to the beds");
-    await page.goBack(); await page.waitForTimeout(250);
-    await page.click(".ob-own > summary"); await page.selectOption("#ob-lf-p", "m"); await page.selectOption("#ob-lf-m", "2027-03"); await page.selectOption("#ob-ff-p", "l"); await page.selectOption("#ob-ff-m", "2027-11");
-    await page.click('[data-act="ob-ownfrost"]'); await page.waitForTimeout(250);
-    const own = await page.evaluate(() => [window.__plan.P.lf, window.__plan.P.ff, window.__plan.P.zone]);
-    ok(own[0] === "2027-03-15" && own[1] === "2027-11-25" && own[2] == null, "or type your own frost dates (" + own.join(", ") + ")");
-    await ctx.close(); }
   // each later visit: the growing bed plays (tap skips it), then This week; and the tour can be taken again
   { const {onboard} = require("./helpers.js");
     for(const [label, opts] of [["phone", devices["Pixel 7"]], ["desk", {viewport:{width:1200, height:900}}]]){

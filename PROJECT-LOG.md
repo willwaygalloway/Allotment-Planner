@@ -159,3 +159,16 @@ It started as a better way to plan one allotment than the 2026 spreadsheet: a pl
   - Comparing the beds before and after catches every way of changing them, and undone changes vanish by themselves. Noting each button press would have missed some.
   - The printed plan's test had stopped working before this change, because it set the clock in two ways at once. It now sets it once.
   - Checked again on allotmentplan.com once live: 12 sets of tests pass there. They showed one browser error that isn't from this project: Cloudflare adds its own visitor-counting script to the page (its Web Analytics, switched on by itself when the address was added in December). The site's security policy blocks it, so it has never counted anyone. To be switched off in Cloudflare if the owner agrees.
+
+### A new first visit: design and mock-up
+- **Asked:** the first visit isn't working well, especially on phones. Ideas other than a questionnaire, swiping, a route for experienced growers, tips, and follow-up questions (such as how many people fit in the greenhouse). Then: offer both starting with crops and starting with questions.
+- **Done:** walked through the current first visit at phone size, wrote a design (`docs/superpowers/specs/2027-01-01-first-visit-design.md`) and made a private clickable mock-up of all three routes. Nothing in the app changed.
+- **Live?** No. Waiting for the owner's OK on the design.
+- **Learnt:** measuring the pages on a phone-sized screen showed the problem quickly: nine question pages, some two to four screens tall.
+
+### The new first visit, built
+- **Asked:** three changes to the design, then build it on the trial: twice the seed trays in each greenhouse; assume everyone has a windowsill ("only a windowsill"); and an option smaller than one or two raised beds (a couple of large pots or growbags).
+- **Done:** the opening page now offers swiping crops first, answering four short questions first, or "Set it up your way" on one page (or an empty plan). Follow-up questions appear only when needed, each question has a tip, and the end page gives something to do this week in any month. Pots make two small growing spaces with the amounts cut to fit. Goals, experience and time moved to Getting started. The "plan so far" panel has gone; Good pairs stays, after the last crop card.
+- **Live?** Yes, on `main`, later the same day with the owner's OK, joined with My plot on phones (which went live first). All 16 sets of tests pass on the joined version. Plans saved by the earlier version open unchanged. Checked again on allotmentplan.com on a simulated phone and computer: the only browser error is Cloudflare's visitor-counting script, which the site's security policy blocks.
+- **Learnt:** a clickable mock-up before building got three useful corrections while they were still cheap to make.
+- **Learnt:** two pieces of work share one trial address, so putting one up replaces the other (it happened within three minutes). The trial now has this and "My plot on phones" together, from a one-off combined copy. Check what's on the trial before deploying, and combine rather than replace.
